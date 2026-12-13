@@ -1,0 +1,325 @@
+import { useEffect, useRef, useState } from 'react'
+import { countLabel, formatINR, parseRupees } from '../lib/format'
+import { exportState, normalizeState } from '../lib/storage'
+import { BUCKETS, type AppState, type BucketId, type BucketLimits } from '../types'
+
+type InstallEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+type Props = {
+  state: AppState
+  onBudgetChange: (paise: number) => void
+  onLimitsChange: (limits: BucketLimits) => void
+  onImport: (state: AppState) => void
+  onClear: () => void
+}
+
+export default function SettingsView({
+  state,
+  onBudgetChange,
+  onLimitsChange,
+  onImport,
+  onClear,
+}: Props) {
+  const [budget, setBudget] = useState(String(state.monthlyBudgetPaise / 100))
+  const [budgetError, setBudgetError] = useState('')
+  const [limits, setLimits] = useState<Record<BucketId, string>>({
+    need: String(state.bucketLimits.need / 100),
+    want: String(state.bucketLimits.want / 100),
+    savings: String(state.bucketLimits.savings / 100),
+  })
+  const [limitsError, setLimitsError] = useState('')
+  const [limitsSaved, setLimitsSaved] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [online, setOnline] = useState(navigator.onLine)
+  const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null)
+  const [installed, setInstalled] = useState(
+    window.matchMedia('(display-mode: standalone)').matches,
+  )
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [importMessage, setImportMessage] = useState('')
+
+  useEffect(() => {
+    const onOnline = () => setOnline(true)
+    const onOffline = () => setOnline(false)
+    const onPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallEvent(event as InstallEvent)
+    }
+    const onInstalled = () => {
+      setInstalled(true)
+      setInstallEvent(null)
+    }
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+
+  function saveBudget() {
+    const paise = parseRupees(budget)
+    if (paise === null) {
+      setBudgetError('Enter a budget above zero.')
+      setSaved(false)
+      return
+    }
+    setBudgetError('')
+    onBudgetChange(paise)
+    setSaved(true)
+    window.setTimeout(() => setSaved(false), 2000)
+  }
+
+  function saveLimits() {
+    const next = { need: 0, want: 0, savings: 0 } as BucketLimits
+    for (const bucket of BUCKETS) {
+      const paise = parseRupees(limits[bucket.id])
+      if (paise === null) {
+        setLimitsError('Enter a limit above zero for each sub category.')
+        setLimitsSaved(false)
+        return
+      }
+      next[bucket.id] = paise
+    }
+    setLimitsError('')
+    onLimitsChange(next)
+    setLimitsSaved(true)
+    window.setTimeout(() => setLimitsSaved(false), 2000)
+  }
+
+  async function install() {
+    if (!installEvent) return
+    await installEvent.prompt()
+    const choice = await installEvent.userChoice
+    if (choice.outcome === 'accepted') setInstalled(true)
+    setInstallEvent(null)
+  }
+
+  function pickFile() {
+    fileRef.current?.click()
+  }
+
+  async function importFile(file: File | undefined) {
+    if (!file) return
+    setImportMessage('')
+    try {
+      const text = await file.text()
+      const next = normalizeState(JSON.parse(text))
+      if (!next) {
+        setImportMessage('This file is not a Kharcha backup.')
+        return
+      }
+      const label = countLabel(next.expenses.length, 'expense')
+      if (!window.confirm(`Replace your data with this backup? It has ${label}.`)) {
+        return
+      }
+      onImport(next)
+      setBudget(String(next.monthlyBudgetPaise / 100))
+      setLimits({
+        need: String(next.bucketLimits.need / 100),
+        want: String(next.bucketLimits.want / 100),
+        savings: String(next.bucketLimits.savings / 100),
+      })
+      setImportMessage(`Imported ${label}.`)
+    } catch {
+      setImportMessage('Could not read this file.')
+    } finally {
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  function clearAll() {
+    if (
+      window.confirm(
+        'Delete all expenses and the budget? This cannot be undone. Export a backup first if you need one.',
+      )
+    ) {
+      onClear()
+    }
+  }
+
+  return (
+    <div className="view">
+      <header className="topbar">
+        <p className="eyebrow">Kharcha</p>
+        <h1>Settings</h1>
+        <p className="page-sub">
+          {countLabel(state.expenses.length, 'expense')} saved · INR ·{' '}
+          {online ? 'online' : 'offline'}
+        </p>
+      </header>
+
+      <div className="section-head">
+        <h2>Monthly budget</h2>
+      </div>
+      <section className="card pad">
+        <label className="field-label" htmlFor="budget">
+          Budget in rupees
+        </label>
+        <div className="budget-edit">
+          <span className="prefix" aria-hidden="true">
+            ₹
+          </span>
+          <input
+            id="budget"
+            className="input"
+            value={budget}
+            inputMode="decimal"
+            onChange={(event) => {
+              setBudget(event.target.value)
+              setSaved(false)
+            }}
+          />
+          <button type="button" className="btn primary" onClick={saveBudget}>
+            Save
+          </button>
+        </div>
+        {budgetError && <p className="form-error">{budgetError}</p>}
+        {saved && <p className="form-ok">Budget saved: {formatINR(state.monthlyBudgetPaise)}</p>}
+        <p className="hint">
+          The budget resets each calendar month. Spending stays in your history.
+        </p>
+      </section>
+
+      <div className="section-head">
+        <h2>Sub category limits</h2>
+      </div>
+      <section className="card pad">
+        {BUCKETS.map((bucket) => (
+          <div className="limit-row" key={bucket.id}>
+            <label htmlFor={`limit-${bucket.id}`}>{bucket.label}</label>
+            <div className="budget-edit">
+              <span className="prefix" aria-hidden="true">
+                ₹
+              </span>
+              <input
+                id={`limit-${bucket.id}`}
+                className="input"
+                value={limits[bucket.id]}
+                inputMode="decimal"
+                onChange={(event) => {
+                  setLimits((current) => ({
+                    ...current,
+                    [bucket.id]: event.target.value,
+                  }))
+                  setLimitsSaved(false)
+                }}
+              />
+            </div>
+          </div>
+        ))}
+        {limitsError && <p className="form-error">{limitsError}</p>}
+        <div className="limits-actions">
+          <button type="button" className="btn primary" onClick={saveLimits}>
+            Save limits
+          </button>
+          {limitsSaved && <span className="form-ok">Limits saved.</span>}
+        </div>
+        <p className="hint">
+          Each limit resets each month. Pick a sub category on every expense.
+          Savings is a goal to reach, not spending.
+        </p>
+      </section>
+
+      <div className="section-head">
+        <h2>App</h2>
+      </div>
+      <section className="card">
+        {installed ? (
+          <div className="row">
+            <div>
+              <p className="row-title">Installed</p>
+              <p className="row-sub">Kharcha runs as an app on this device.</p>
+            </div>
+            <span className="pill">Ready</span>
+          </div>
+        ) : (
+          <div className="row">
+            <div>
+              <p className="row-title">Install on this device</p>
+              <p className="row-sub">
+                {installEvent
+                  ? 'Opens full screen and works offline.'
+                  : 'Open the browser menu and choose Install app.'}
+              </p>
+            </div>
+            {installEvent && (
+              <button type="button" className="btn" onClick={install}>
+                Install
+              </button>
+            )}
+          </div>
+        )}
+        <div className="row">
+          <div>
+            <p className="row-title">Status</p>
+            <p className="row-sub">
+              {online
+                ? 'Online. Data stays on this device.'
+                : 'Offline. You can still add expenses.'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div className="section-head">
+        <h2>Your data</h2>
+      </div>
+      <section className="card">
+        <div className="row">
+          <div>
+            <p className="row-title">Export backup</p>
+            <p className="row-sub">Download a JSON file of all expenses.</p>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => exportState(state)}
+          >
+            Export
+          </button>
+        </div>
+        <div className="row">
+          <div>
+            <p className="row-title">Import backup</p>
+            <p className="row-sub">
+              {importMessage || 'Restore from a Kharcha JSON file.'}
+            </p>
+          </div>
+          <button type="button" className="btn" onClick={pickFile}>
+            Import
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(event) => importFile(event.target.files?.[0])}
+          />
+        </div>
+        <div className="row">
+          <div>
+            <p className="row-title">Delete all data</p>
+            <p className="row-sub">Removes every expense and the budget.</p>
+          </div>
+          <button type="button" className="btn danger" onClick={clearAll}>
+            Delete
+          </button>
+        </div>
+      </section>
+
+      <p className="footnote">
+        Kharcha keeps everything in this browser. Clearing browser data or
+        uninstalling the app removes your expenses. Export a backup to keep
+        them safe.
+      </p>
+    </div>
+  )
+}

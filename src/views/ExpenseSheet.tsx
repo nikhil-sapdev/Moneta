@@ -1,0 +1,186 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { formatINR, parseRupees, todayISO } from '../lib/format'
+import { CATEGORIES, BUCKETS, type BucketId, type CategoryId, type Expense } from '../types'
+
+type Props = {
+  expense: Expense | null
+  onClose: () => void
+  onSave: (expense: Expense) => void
+  onDelete: (id: string) => void
+}
+
+export default function ExpenseSheet({
+  expense,
+  onClose,
+  onSave,
+  onDelete,
+}: Props) {
+  const [amount, setAmount] = useState(
+    expense ? String(expense.amountPaise / 100) : '',
+  )
+  const [category, setCategory] = useState<CategoryId>(
+    expense?.category ?? 'food',
+  )
+  const [bucket, setBucket] = useState<BucketId>(expense?.bucket ?? 'need')
+  const [date, setDate] = useState(expense?.date ?? todayISO())
+  const [note, setNote] = useState(expense?.note ?? '')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const paise = parseRupees(amount)
+    if (paise === null) {
+      setError('Enter an amount above zero.')
+      return
+    }
+    if (!date) {
+      setError('Pick a date.')
+      return
+    }
+    onSave({
+      id: expense?.id ?? crypto.randomUUID(),
+      amountPaise: paise,
+      category,
+      bucket,
+      date,
+      note: note.trim(),
+      createdAt: expense?.createdAt ?? Date.now(),
+    })
+  }
+
+  function remove() {
+    if (!expense) return
+    if (window.confirm(`Delete ${formatINR(expense.amountPaise)} expense?`)) {
+      onDelete(expense.id)
+    }
+  }
+
+  return (
+    <div className="overlay" onClick={onClose}>
+      <form
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={expense ? 'Edit expense' : 'New expense'}
+        onClick={(event) => event.stopPropagation()}
+        onSubmit={submit}
+      >
+        <div className="sheet-grip" aria-hidden="true" />
+        <div className="sheet-head">
+          <h2>{expense ? 'Edit expense' : 'New expense'}</h2>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
+
+        <label className="sr-only" htmlFor="amount">
+          Amount in rupees
+        </label>
+        <div className="amount-field">
+          <span className="prefix" aria-hidden="true">
+            ₹
+          </span>
+          <input
+            id="amount"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            inputMode="decimal"
+            placeholder="0"
+            autoFocus
+          />
+        </div>
+
+        <span className="field-label" id="category-label">
+          Category
+        </span>
+        <div className="chips" role="group" aria-labelledby="category-label">
+          {CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="chip"
+              aria-pressed={category === item.id}
+              onClick={() => setCategory(item.id)}
+            >
+              <span className="emoji" aria-hidden="true">
+                {item.emoji}
+              </span>
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="field-label" id="bucket-label">
+          Sub category
+        </span>
+        <div className="chips three" role="group" aria-labelledby="bucket-label">
+          {BUCKETS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="chip"
+              aria-pressed={bucket === item.id}
+              onClick={() => setBucket(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="field-row">
+          <div>
+            <label className="field-label" htmlFor="date">
+              Date
+            </label>
+            <input
+              id="date"
+              className="input"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="note">
+              Note <span className="optional">(optional)</span>
+            </label>
+            <input
+              id="note"
+              className="input"
+              value={note}
+              maxLength={200}
+              placeholder="Lunch with team"
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+        </div>
+
+        {error && <p className="form-error">{error}</p>}
+
+        <div className="sheet-actions">
+          {expense && (
+            <button type="button" className="btn danger" onClick={remove}>
+              Delete
+            </button>
+          )}
+          <button type="submit" className="btn primary">
+            {expense ? 'Save changes' : 'Add expense'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

@@ -1,0 +1,262 @@
+import { useMemo } from 'react'
+import ExpenseRow from '../components/ExpenseRow'
+import {
+  addMonths,
+  countLabel,
+  currentMonthKey,
+  formatINR,
+  monthLabel,
+} from '../lib/format'
+import {
+  BUCKETS,
+  bucketOf,
+  categoryOf,
+  type BucketId,
+  type BucketLimits,
+  type Expense,
+} from '../types'
+
+type Props = {
+  expenses: Expense[]
+  month: string
+  budgetPaise: number
+  bucketLimits: BucketLimits
+  onMonthChange: (month: string) => void
+  onEdit: (expense: Expense) => void
+  onAdd: () => void
+}
+
+export default function Home({
+  expenses,
+  month,
+  budgetPaise,
+  bucketLimits,
+  onMonthChange,
+  onEdit,
+  onAdd,
+}: Props) {
+  const monthExpenses = useMemo(
+    () =>
+      expenses
+        .filter((e) => e.date.startsWith(month))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
+    [expenses, month],
+  )
+
+  // Money moved to savings is not spending.
+  const spendExpenses = monthExpenses.filter((e) => e.bucket !== 'savings')
+  const saved = monthExpenses
+    .filter((e) => e.bucket === 'savings')
+    .reduce((sum, e) => sum + e.amountPaise, 0)
+
+  const spent = spendExpenses.reduce((sum, e) => sum + e.amountPaise, 0)
+  const left = budgetPaise - spent
+  const progress =
+    budgetPaise > 0 ? Math.min(100, Math.round((spent / budgetPaise) * 100)) : 0
+
+  const savingsLimit = bucketLimits.savings
+  const savedPct =
+    savingsLimit > 0 ? Math.min(100, Math.round((saved / savingsLimit) * 100)) : 0
+  const toGo = savingsLimit - saved
+  const savingsColor = bucketOf('savings').color
+
+  const byCategory = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const e of spendExpenses) {
+      totals.set(e.category, (totals.get(e.category) ?? 0) + e.amountPaise)
+    }
+    return [...totals.entries()]
+      .map(([id, total]) => ({ category: categoryOf(id as never), total }))
+      .sort((a, b) => b.total - a.total)
+  }, [spendExpenses])
+
+  const bucketSpent = useMemo(() => {
+    const totals: Record<BucketId, number> = { need: 0, want: 0, savings: 0 }
+    for (const e of monthExpenses) totals[e.bucket] += e.amountPaise
+    return totals
+  }, [monthExpenses])
+
+  const recent = monthExpenses.slice(0, 5)
+  const isFuture = month >= currentMonthKey()
+
+  return (
+    <div className="view">
+      <header className="topbar">
+        <p className="eyebrow">Kharcha</p>
+        <div className="month-nav">
+          <button
+            type="button"
+            className="month-btn"
+            aria-label="Previous month"
+            onClick={() => onMonthChange(addMonths(month, -1))}
+          >
+            ‹
+          </button>
+          <h1>{monthLabel(month)}</h1>
+          <button
+            type="button"
+            className="month-btn"
+            aria-label="Next month"
+            disabled={isFuture}
+            onClick={() => onMonthChange(addMonths(month, 1))}
+          >
+            ›
+          </button>
+        </div>
+      </header>
+
+      <section className="budget-card">
+        <p className="budget-label">Spent this month</p>
+        <p className="budget-amount">{formatINR(spent)}</p>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Budget used"
+          aria-valuemin={0}
+          aria-valuemax={budgetPaise}
+          aria-valuenow={spent}
+        >
+          <span style={{ width: `${progress}%` }} />
+        </div>
+        <div className="budget-meta">
+          <span>Budget {formatINR(budgetPaise)}</span>
+          <span className={left < 0 ? 'over' : undefined}>
+            {left >= 0
+              ? `${formatINR(left)} left`
+              : `${formatINR(-left)} over`}
+          </span>
+        </div>
+      </section>
+
+      <div className="section-head">
+        <h2>Savings</h2>
+        <span>Limit {formatINR(savingsLimit)}</span>
+      </div>
+      <section className="card pad saved-card">
+        <div className="bucket-head">
+          <span className="bucket-name">
+            <span
+              className="bucket-dot"
+              style={{ background: savingsColor }}
+              aria-hidden="true"
+            />
+            Saved this month
+          </span>
+          <span className="bucket-amount">{formatINR(saved)}</span>
+        </div>
+        <span className="bucket-bar">
+          <span style={{ width: `${savedPct}%`, background: savingsColor }} />
+        </span>
+        <span className={`saved-note${toGo <= 0 ? ' met' : ''}`}>
+          {savingsLimit === 0
+            ? 'Set a Savings limit in Settings'
+            : toGo > 0
+              ? `${formatINR(toGo)} to go`
+              : 'Limit met'}
+        </span>
+      </section>
+
+      <div className="section-head">
+        <h2>Needs and wants</h2>
+        <span>Limits</span>
+      </div>
+      <section className="card pad bucket-card">
+        {BUCKETS.filter((bucket) => bucket.id !== 'savings').map((bucket) => {
+          const spentHere = bucketSpent[bucket.id]
+          const limit = bucketLimits[bucket.id]
+          const over = spentHere > limit
+          const pct =
+            limit > 0 ? Math.min(100, Math.round((spentHere / limit) * 100)) : 0
+          return (
+            <div className="bucket-row" key={bucket.id}>
+              <div className="bucket-head">
+                <span className="bucket-name">
+                  <span
+                    className="bucket-dot"
+                    style={{ background: bucket.color }}
+                    aria-hidden="true"
+                  />
+                  {bucket.label}
+                </span>
+                <span className={`bucket-amount${over ? ' over' : ''}`}>
+                  {formatINR(spentHere)}{' '}
+                  <span className="bucket-limit">of {formatINR(limit)}</span>
+                </span>
+              </div>
+              <span className="bucket-bar">
+                <span
+                  style={{
+                    width: `${pct}%`,
+                    background: over ? 'var(--danger)' : bucket.color,
+                  }}
+                />
+              </span>
+              {over && (
+                <span className="bucket-over">
+                  {formatINR(spentHere - limit)} over limit
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </section>
+
+      {monthExpenses.length === 0 ? (
+        <section className="card empty">
+          <p>No expenses in {monthLabel(month)} yet.</p>
+          <button type="button" className="btn primary" onClick={onAdd}>
+            Add an expense
+          </button>
+        </section>
+      ) : (
+        <>
+          {spendExpenses.length > 0 && (
+            <>
+              <div className="section-head">
+                <h2>Where it went</h2>
+                <span>{countLabel(spendExpenses.length, 'expense')}</span>
+              </div>
+              <section className="card">
+                {byCategory.map(({ category, total }) => (
+                  <div className="cat-row" key={category.id}>
+                    <span className="cat-name">
+                      <span aria-hidden="true">{category.emoji}</span>
+                      {category.label}
+                    </span>
+                    <span className="cat-total">{formatINR(total)}</span>
+                    <span className="cat-bar">
+                      <span
+                        style={{
+                          width: `${Math.round((total / spent) * 100)}%`,
+                          background: category.color,
+                        }}
+                      />
+                    </span>
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
+
+          <div className="section-head">
+            <h2>Recent</h2>
+            <span>
+              <button type="button" className="link-btn" onClick={onAdd}>
+                Add
+              </button>
+            </span>
+          </div>
+          <section className="card">
+            {recent.map((expense) => (
+              <ExpenseRow
+                key={expense.id}
+                expense={expense}
+                onClick={onEdit}
+              />
+            ))}
+          </section>
+        </>
+      )}
+    </div>
+  )
+}

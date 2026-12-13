@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react'
+import { currentMonthKey } from './lib/format'
+import { loadState, saveState } from './lib/storage'
+import { type AppState, type Expense } from './types'
+import ExpenseSheet from './views/ExpenseSheet'
+import History from './views/History'
+import Home from './views/Home'
+import SettingsView from './views/SettingsView'
+
+type Tab = 'home' | 'history' | 'settings'
+
+function HomeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 10.5 12 4l8 6.5V20h-5v-5H9v5H4v-9.5Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function HistoryIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 6h14M5 12h14M5 18h9"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadState())
+  const [tab, setTab] = useState<Tab>('home')
+  const [month, setMonth] = useState(currentMonthKey)
+  const [sheet, setSheet] = useState<{ expense: Expense | null } | null>(null)
+
+  useEffect(() => {
+    saveState(state)
+  }, [state])
+
+  function saveExpense(expense: Expense) {
+    setState((current) => {
+      const exists = current.expenses.some((e) => e.id === expense.id)
+      return {
+        ...current,
+        expenses: exists
+          ? current.expenses.map((e) => (e.id === expense.id ? expense : e))
+          : [...current.expenses, expense],
+      }
+    })
+    setMonth(expense.date.slice(0, 7))
+    setSheet(null)
+  }
+
+  function deleteExpense(id: string) {
+    setState((current) => ({
+      ...current,
+      expenses: current.expenses.filter((e) => e.id !== id),
+    }))
+    setSheet(null)
+  }
+
+  return (
+    <div className="app">
+      {tab === 'home' && (
+        <Home
+          expenses={state.expenses}
+          month={month}
+          budgetPaise={state.monthlyBudgetPaise}
+          bucketLimits={state.bucketLimits}
+          onMonthChange={setMonth}
+          onEdit={(expense) => setSheet({ expense })}
+          onAdd={() => setSheet({ expense: null })}
+        />
+      )}
+
+      {tab === 'history' && (
+        <History
+          expenses={state.expenses}
+          onEdit={(expense) => setSheet({ expense })}
+          onAdd={() => setSheet({ expense: null })}
+          onPickMonth={(next) => {
+            setMonth(next)
+            setTab('home')
+          }}
+        />
+      )}
+
+      {tab === 'settings' && (
+        <SettingsView
+          state={state}
+          onBudgetChange={(paise) =>
+            setState((current) => ({ ...current, monthlyBudgetPaise: paise }))
+          }
+          onLimitsChange={(limits) =>
+            setState((current) => ({ ...current, bucketLimits: limits }))
+          }
+          onImport={(next) => setState(next)}
+          onClear={() =>
+            setState((current) => ({
+              ...current,
+              expenses: [],
+            }))
+          }
+        />
+      )}
+
+      <nav className="nav" aria-label="Main">
+        <button
+          type="button"
+          className={tab === 'home' ? 'active' : ''}
+          aria-current={tab === 'home' ? 'page' : undefined}
+          onClick={() => setTab('home')}
+        >
+          <HomeIcon />
+          Home
+        </button>
+        <button
+          type="button"
+          className={tab === 'history' ? 'active' : ''}
+          aria-current={tab === 'history' ? 'page' : undefined}
+          onClick={() => setTab('history')}
+        >
+          <HistoryIcon />
+          History
+        </button>
+        <button
+          type="button"
+          className="nav-add"
+          aria-label="Add expense"
+          onClick={() => setSheet({ expense: null })}
+        >
+          <span className="nav-add-icon" aria-hidden="true">
+            +
+          </span>
+          Add
+        </button>
+        <button
+          type="button"
+          className={tab === 'settings' ? 'active' : ''}
+          aria-current={tab === 'settings' ? 'page' : undefined}
+          onClick={() => setTab('settings')}
+        >
+          <SettingsIcon />
+          Settings
+        </button>
+      </nav>
+
+      {sheet && (
+        <ExpenseSheet
+          expense={sheet.expense}
+          onClose={() => setSheet(null)}
+          onSave={saveExpense}
+          onDelete={deleteExpense}
+        />
+      )}
+    </div>
+  )
+}
