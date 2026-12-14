@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { currentMonthKey } from './lib/format'
-import { setCategoryList } from './lib/categories'
+import { replacementCategory, setCategoryList } from './lib/categories'
 import { loadState, saveState } from './lib/storage'
 import { type AppState, type Category, type Expense } from './types'
 import ExpenseSheet from './views/ExpenseSheet'
@@ -70,6 +70,36 @@ export default function App() {
     }))
   }
 
+  function updateCategory(category: Category) {
+    const label = category.label.trim()
+    if (label === '') return
+    setState((current) => ({
+      ...current,
+      categories: current.categories.map((item) =>
+        item.id === category.id
+          ? { ...item, label, emoji: category.emoji || item.emoji }
+          : item,
+      ),
+    }))
+  }
+
+  function deleteCategory(id: string) {
+    setState((current) => {
+      if (current.categories.length <= 1) return current
+      const remaining = current.categories.filter((item) => item.id !== id)
+      const target = replacementCategory(remaining, id)
+      return {
+        ...current,
+        categories: remaining,
+        expenses: current.expenses.map((expense) =>
+          expense.category === id
+            ? { ...expense, category: target.id }
+            : expense,
+        ),
+      }
+    })
+  }
+
   function saveExpense(expense: Expense) {
     setState((current) => {
       const exists = current.expenses.some((e) => e.id === expense.id)
@@ -128,6 +158,8 @@ export default function App() {
             setState((current) => ({ ...current, bucketLimits: limits }))
           }
           onAddCategory={addCategory}
+          onUpdateCategory={updateCategory}
+          onDeleteCategory={deleteCategory}
           onImport={(next) => setState(next)}
           onClear={() =>
             setState((current) => ({

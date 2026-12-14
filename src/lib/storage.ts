@@ -39,7 +39,10 @@ function cleanCategory(value: unknown): Category | null {
   }
 }
 
-/** Default categories first, then the saved ones that are not defaults. */
+/**
+ * Keep the saved categories as they are, because the user can rename and
+ * delete them. Data with no categories gets the defaults.
+ */
 function cleanCategories(value: unknown): Category[] {
   const list: Category[] = []
   const seen = new Set<string>()
@@ -49,13 +52,14 @@ function cleanCategories(value: unknown): Category[] {
     seen.add(category.id)
     list.push(category)
   }
-  const custom = list.filter(
-    (c) => !CATEGORIES.some((def) => def.id === c.id),
-  )
-  return [...CATEGORIES, ...custom]
+  return list.length > 0 ? list : [...CATEGORIES]
 }
 
-function cleanExpense(value: unknown, categoryIds: Set<string>): Expense | null {
+function cleanExpense(
+  value: unknown,
+  categoryIds: Set<string>,
+  fallbackId: CategoryId,
+): Expense | null {
   if (typeof value !== 'object' || value === null) return null
   const item = value as Record<string, unknown>
   const amount = Number(item.amountPaise)
@@ -63,7 +67,7 @@ function cleanExpense(value: unknown, categoryIds: Set<string>): Expense | null 
   if (!Number.isFinite(amount) || amount <= 0) return null
   if (!DATE_RE.test(date)) return null
   const category = (
-    categoryIds.has(String(item.category)) ? item.category : 'other'
+    categoryIds.has(String(item.category)) ? item.category : fallbackId
   ) as CategoryId
   const bucket = (
     BUCKET_IDS.has(String(item.bucket)) ? item.bucket : 'need'
@@ -92,8 +96,9 @@ export function normalizeState(value: unknown): AppState | null {
   if (!Array.isArray(data.expenses)) return null
   const categories = cleanCategories(data.categories)
   const categoryIds = new Set<string>(categories.map((c) => c.id))
+  const fallbackId = categories[0].id
   const expenses = data.expenses
-    .map((e) => cleanExpense(e, categoryIds))
+    .map((e) => cleanExpense(e, categoryIds, fallbackId))
     .filter((e): e is Expense => e !== null)
   const budget = Number(data.monthlyBudgetPaise)
   const rawLimits =

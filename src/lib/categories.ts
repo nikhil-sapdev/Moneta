@@ -1,9 +1,5 @@
 import { CATEGORIES, type Category } from '../types'
 
-/** Fallback for an expense whose category no longer exists. */
-export const OTHER_CATEGORY: Category =
-  CATEGORIES.find((c) => c.id === 'other') ?? CATEGORIES[CATEGORIES.length - 1]
-
 /** Colors for new categories, used in order. */
 const PALETTE = [
   '#c25b3b',
@@ -26,8 +22,13 @@ export function categoryList(): Category[] {
   return current
 }
 
+/** Fallback for an expense whose category no longer exists. */
+export function fallbackCategory(): Category {
+  return current[0] ?? CATEGORIES[0]
+}
+
 export function categoryOf(id: string): Category {
-  return current.find((c) => c.id === id) ?? OTHER_CATEGORY
+  return current.find((c) => c.id === id) ?? fallbackCategory()
 }
 
 /** Build a user category with a fresh id and the next color in the palette. */
@@ -42,6 +43,21 @@ export function makeCategory(
     emoji: emoji || '🏷️',
     color: PALETTE[existing.length % PALETTE.length],
   }
+}
+
+/**
+ * Category that takes the expenses of a removed category.
+ * "Other" is best, then the first one left.
+ */
+export function replacementCategory(
+  remaining: Category[],
+  removedId: string,
+): Category {
+  return (
+    remaining.find((c) => c.id === 'other') ??
+    remaining.find((c) => c.id !== removedId) ??
+    CATEGORIES[6]
+  )
 }
 
 export const MAX_CATEGORY_LABEL = 20

@@ -21,6 +21,8 @@ type Props = {
   onBudgetChange: (paise: number) => void
   onLimitsChange: (limits: BucketLimits) => void
   onAddCategory: (category: Category) => void
+  onUpdateCategory: (category: Category) => void
+  onDeleteCategory: (id: string) => void
   onImport: (state: AppState) => void
   onClear: () => void
 }
@@ -30,6 +32,8 @@ export default function SettingsView({
   onBudgetChange,
   onLimitsChange,
   onAddCategory,
+  onUpdateCategory,
+  onDeleteCategory,
   onImport,
   onClear,
 }: Props) {
@@ -42,10 +46,13 @@ export default function SettingsView({
   })
   const [limitsError, setLimitsError] = useState('')
   const [limitsSaved, setLimitsSaved] = useState(false)
+  const [selectedId, setSelectedId] = useState('')
+  const [editLabel, setEditLabel] = useState('')
+  const [editEmoji, setEditEmoji] = useState('')
   const [newLabel, setNewLabel] = useState('')
   const [newEmoji, setNewEmoji] = useState('')
   const [categoryError, setCategoryError] = useState('')
-  const [categoryOk, setCategoryOk] = useState(false)
+  const [categoryOk, setCategoryOk] = useState('')
   const [saved, setSaved] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null)
@@ -112,7 +119,7 @@ export default function SettingsView({
     const label = newLabel.trim()
     if (label === '') {
       setCategoryError('Enter a category name.')
-      setCategoryOk(false)
+      setCategoryOk('')
       return
     }
     if (
@@ -121,15 +128,71 @@ export default function SettingsView({
       )
     ) {
       setCategoryError('This category already exists.')
-      setCategoryOk(false)
+      setCategoryOk('')
       return
     }
     setCategoryError('')
     onAddCategory(makeCategory(label, newEmoji.trim(), state.categories))
     setNewLabel('')
     setNewEmoji('')
-    setCategoryOk(true)
-    window.setTimeout(() => setCategoryOk(false), 2000)
+    setCategoryOk('Category added.')
+    window.setTimeout(() => setCategoryOk(''), 2000)
+  }
+
+  const selected = state.categories.find((item) => item.id === selectedId)
+
+  function pickCategory(item: Category) {
+    setSelectedId(item.id)
+    setEditLabel(item.label)
+    setEditEmoji(item.emoji)
+    setCategoryError('')
+    setCategoryOk('')
+  }
+
+  function saveCategory() {
+    if (!selected) return
+    const label = editLabel.trim()
+    if (label === '') {
+      setCategoryError('Enter a category name.')
+      setCategoryOk('')
+      return
+    }
+    if (
+      state.categories.some(
+        (item) =>
+          item.id !== selected.id &&
+          item.label.toLowerCase() === label.toLowerCase(),
+      )
+    ) {
+      setCategoryError('This category already exists.')
+      setCategoryOk('')
+      return
+    }
+    setCategoryError('')
+    onUpdateCategory({
+      ...selected,
+      label,
+      emoji: editEmoji.trim() || selected.emoji,
+    })
+    setCategoryOk('Category saved.')
+    window.setTimeout(() => setCategoryOk(''), 2000)
+  }
+
+  function removeCategory() {
+    if (!selected) return
+    if (
+      window.confirm(
+        `Delete "${selected.label}"? Expenses in it move to another category.`,
+      )
+    ) {
+      onDeleteCategory(selected.id)
+      setSelectedId('')
+      setEditLabel('')
+      setEditEmoji('')
+      setCategoryError('')
+      setCategoryOk('Category deleted.')
+      window.setTimeout(() => setCategoryOk(''), 2000)
+    }
   }
 
   async function install() {
@@ -278,16 +341,77 @@ export default function SettingsView({
         </span>
       </div>
       <section className="card pad">
-        <div className="cat-pills">
+        <div className="cat-pills" role="group" aria-label="Categories">
           {state.categories.map((item) => (
-            <span className="chip static" key={item.id}>
+            <button
+              type="button"
+              className="chip"
+              key={item.id}
+              aria-pressed={selectedId === item.id}
+              onClick={() => pickCategory(item)}
+            >
               <span className="emoji" aria-hidden="true">
                 {item.emoji}
               </span>
               {item.label}
-            </span>
+            </button>
           ))}
         </div>
+        <p className="hint">
+          Tap a category to change its name or emoji, or to delete it.
+        </p>
+
+        {selected && (
+          <div className="cat-edit">
+            <label className="field-label" htmlFor="edit-category">
+              Edit category
+            </label>
+            <div className="cat-add">
+              <input
+                className="input emoji-input"
+                value={editEmoji}
+                maxLength={8}
+                aria-label="Category emoji"
+                placeholder="🏷️"
+                onChange={(event) => {
+                  setEditEmoji(event.target.value)
+                  setCategoryOk('')
+                }}
+              />
+              <input
+                id="edit-category"
+                className="input"
+                value={editLabel}
+                maxLength={MAX_CATEGORY_LABEL}
+                onChange={(event) => {
+                  setEditLabel(event.target.value)
+                  setCategoryOk('')
+                }}
+              />
+              <button
+                type="button"
+                className="btn primary"
+                onClick={saveCategory}
+              >
+                Save
+              </button>
+            </div>
+            <div className="cat-edit-actions">
+              <button
+                type="button"
+                className="btn danger"
+                onClick={removeCategory}
+                disabled={state.categories.length <= 1}
+              >
+                Delete category
+              </button>
+              {state.categories.length <= 1 && (
+                <span className="hint">Keep at least one category.</span>
+              )}
+            </div>
+          </div>
+        )}
+
         <label className="field-label" htmlFor="new-category">
           New category
         </label>
@@ -300,7 +424,7 @@ export default function SettingsView({
             placeholder="🏷️"
             onChange={(event) => {
               setNewEmoji(event.target.value)
-              setCategoryOk(false)
+              setCategoryOk('')
             }}
           />
           <input
@@ -311,7 +435,7 @@ export default function SettingsView({
             placeholder="Gifts"
             onChange={(event) => {
               setNewLabel(event.target.value)
-              setCategoryOk(false)
+              setCategoryOk('')
             }}
           />
           <button type="button" className="btn primary" onClick={addCategory}>
@@ -319,10 +443,11 @@ export default function SettingsView({
           </button>
         </div>
         {categoryError && <p className="form-error">{categoryError}</p>}
-        {categoryOk && <p className="form-ok">Category added.</p>}
+        {categoryOk && <p className="form-ok">{categoryOk}</p>}
         <p className="hint">
           New categories show up in the expense sheet. You can also pick an
-          emoji for each one.
+          emoji for each one. When you delete a category, its expenses move to
+          another category.
         </p>
       </section>
 
