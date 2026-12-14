@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import ExpenseRow from '../components/ExpenseRow'
+import { APP_VERSION } from '../lib/version'
 import {
   addMonths,
   countLabel,
@@ -82,7 +83,10 @@ export default function Home({
   return (
     <div className="view">
       <header className="topbar">
-        <p className="eyebrow">Kharcha</p>
+        <div className="brand-row">
+          <p className="eyebrow">Kharcha</p>
+          <span className="app-version">v{APP_VERSION}</span>
+        </div>
         <div className="month-nav">
           <button
             type="button"

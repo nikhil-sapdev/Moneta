@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import ExpenseRow from '../components/ExpenseRow'
 import MonthChart from '../components/MonthChart'
 import { countLabel, formatINR, monthLabel } from '../lib/format'
+import { APP_VERSION } from '../lib/version'
 import type { Expense } from '../types'
 
 type Props = {
@@ -36,7 +37,10 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
   return (
     <div className="view">
       <header className="topbar">
-        <p className="eyebrow">Kharcha</p>
+        <div className="brand-row">
+          <p className="eyebrow">Kharcha</p>
+          <span className="app-version">v{APP_VERSION}</span>
+        </div>
         <h1>History</h1>
         <p className="page-sub">
           {expenses.length === 0

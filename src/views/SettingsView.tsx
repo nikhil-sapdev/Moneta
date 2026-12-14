@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { countLabel, formatINR, parseRupees } from '../lib/format'
 import { exportState, normalizeState } from '../lib/storage'
+import { APP_VERSION } from '../lib/version'
 import { BUCKETS, type AppState, type BucketId, type BucketLimits } from '../types'
 
 type InstallEvent = Event & {
@@ -148,7 +149,10 @@ export default function SettingsView({
   return (
     <div className="view">
       <header className="topbar">
-        <p className="eyebrow">Kharcha</p>
+        <div className="brand-row">
+          <p className="eyebrow">Kharcha</p>
+          <span className="app-version">v{APP_VERSION}</span>
+        </div>
         <h1>Settings</h1>
         <p className="page-sub">
           {countLabel(state.expenses.length, 'expense')} saved · INR ·{' '}
