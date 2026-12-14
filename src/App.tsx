@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { currentMonthKey } from './lib/format'
 import { replacementCategory, setCategoryList } from './lib/categories'
 import { loadState, saveState } from './lib/storage'
+import { markVersionSeen, pendingVersion } from './lib/update'
 import { type AppState, type Category, type Expense } from './types'
+import UpdateNotice from './components/UpdateNotice'
 import ExpenseSheet from './views/ExpenseSheet'
 import History from './views/History'
 import Home from './views/Home'
@@ -55,6 +57,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [month, setMonth] = useState(currentMonthKey)
   const [sheet, setSheet] = useState<{ expense: Expense | null } | null>(null)
+  const [updateVersion, setUpdateVersion] = useState<string | null>(
+    pendingVersion,
+  )
 
   // Children read categories while they render, so this runs before them.
   setCategoryList(state.categories)
@@ -98,6 +103,11 @@ export default function App() {
         ),
       }
     })
+  }
+
+  function closeUpdateNotice() {
+    if (updateVersion) markVersionSeen(updateVersion)
+    setUpdateVersion(null)
   }
 
   function saveExpense(expense: Expense) {
@@ -210,6 +220,13 @@ export default function App() {
           Settings
         </button>
       </nav>
+
+      {updateVersion && (
+        <UpdateNotice
+          version={updateVersion}
+          onClose={closeUpdateNotice}
+        />
+      )}
 
       {sheet && (
         <ExpenseSheet

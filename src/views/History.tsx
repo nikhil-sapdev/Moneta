@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import CategoryPie from '../components/CategoryPie'
 import ExpenseRow from '../components/ExpenseRow'
 import MonthChart from '../components/MonthChart'
 import { countLabel, formatINR, monthLabel } from '../lib/format'
@@ -77,6 +78,7 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
                 {group.saved > 0 ? ` · ${formatINR(group.saved)} saved` : ''}
               </span>
             </div>
+            {group.spent > 0 && <CategoryPie expenses={group.items} />}
             <div className="card">
               {group.items.map((expense) => (
                 <ExpenseRow
