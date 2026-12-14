@@ -1,22 +1,18 @@
-import { categoryOf } from '../lib/categories'
 import { formatINR } from '../lib/format'
-import type { Expense } from '../types'
+import { bucketOf, type BucketId, type Expense } from '../types'
 
 type Slice = {
   id: string
   label: string
-  emoji: string
   color: string
   total: number
 }
 
 const RADIUS = 38
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
-const MAX_SLICES = 6
-const MORE_COLOR = '#a9a396'
 
 /**
- * Donut chart of spending by category for the given expenses.
+ * Donut chart of spending by subcategory for the given expenses.
  * Savings is money kept, not spending, so it stays out.
  */
 export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
@@ -24,40 +20,25 @@ export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
   const total = spend.reduce((sum, expense) => sum + expense.amountPaise, 0)
   if (total <= 0) return null
 
-  const totals = new Map<string, number>()
+  const totals = new Map<BucketId, number>()
   for (const expense of spend) {
     totals.set(
-      expense.category,
-      (totals.get(expense.category) ?? 0) + expense.amountPaise,
+      expense.bucket,
+      (totals.get(expense.bucket) ?? 0) + expense.amountPaise,
     )
   }
 
-  let slices: Slice[] = [...totals.entries()]
+  const slices: Slice[] = [...totals.entries()]
     .map(([id, sum]) => {
-      const category = categoryOf(id)
+      const bucket = bucketOf(id)
       return {
-        id: category.id,
-        label: category.label,
-        emoji: category.emoji,
-        color: category.color,
+        id: bucket.id,
+        label: bucket.label,
+        color: bucket.color,
         total: sum,
       }
     })
     .sort((a, b) => b.total - a.total)
-
-  if (slices.length > MAX_SLICES) {
-    const rest = slices.slice(MAX_SLICES - 1)
-    slices = [
-      ...slices.slice(0, MAX_SLICES - 1),
-      {
-        id: '__more',
-        label: 'More categories',
-        emoji: '…',
-        color: MORE_COLOR,
-        total: rest.reduce((sum, slice) => sum + slice.total, 0),
-      },
-    ]
-  }
 
   const gap = slices.length > 1 ? 2 : 0
   let offset = 0
@@ -69,12 +50,18 @@ export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
   })
 
   const label = slices
-    .map((slice) => `${slice.label} ${formatINR(slice.total)}`)
+    .map(
+      (slice) =>
+        `${slice.label} ${formatINR(slice.total)} ${Math.round((slice.total / total) * 100)}%`,
+    )
     .join(', ')
 
   return (
-    <section className="card pad pie-card" aria-label={`By category: ${label}`}>
-      <p className="pie-title">By category</p>
+    <section
+      className="card pad pie-card"
+      aria-label={`By subcategory: ${label}`}
+    >
+      <p className="pie-title">By subcategory</p>
       <div className="pie-body">
         <div className="pie-wrap">
           <svg className="pie" viewBox="0 0 100 100" aria-hidden="true">
@@ -114,7 +101,6 @@ export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
                   style={{ background: slice.color }}
                   aria-hidden="true"
                 />
-                <span aria-hidden="true">{slice.emoji}</span>
                 {slice.label}
               </span>
               <span className="pie-value">
