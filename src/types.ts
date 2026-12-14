@@ -1,11 +1,5 @@
-export type CategoryId =
-  | 'food'
-  | 'travel'
-  | 'bills'
-  | 'shopping'
-  | 'health'
-  | 'fun'
-  | 'other'
+/** A category id is a string, so the user can add their own categories. */
+export type CategoryId = string
 
 export type Category = {
   id: CategoryId
@@ -23,10 +17,6 @@ export const CATEGORIES: Category[] = [
   { id: 'fun', label: 'Fun', emoji: '🎬', color: '#d2a02f' },
   { id: 'other', label: 'Other', emoji: '📦', color: '#7a7f74' },
 ]
-
-export function categoryOf(id: CategoryId): Category {
-  return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1]
-}
 
 export type BucketId = 'need' | 'want' | 'savings'
 
@@ -64,6 +54,8 @@ export type Expense = {
 export type AppState = {
   version: 1
   expenses: Expense[]
+  /** Default categories plus the ones the user added. */
+  categories: Category[]
   monthlyBudgetPaise: number
   bucketLimits: BucketLimits
 }
@@ -73,6 +65,7 @@ export const DEFAULT_BUDGET_PAISE = 3_000_000 // ₹30,000
 export const DEFAULT_STATE: AppState = {
   version: 1,
   expenses: [],
+  categories: CATEGORIES,
   monthlyBudgetPaise: DEFAULT_BUDGET_PAISE,
   bucketLimits: DEFAULT_BUCKET_LIMITS,
 }

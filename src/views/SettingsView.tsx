@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { makeCategory, MAX_CATEGORY_LABEL } from '../lib/categories'
 import { countLabel, formatINR, parseRupees } from '../lib/format'
 import { exportState, normalizeState } from '../lib/storage'
 import { APP_VERSION } from '../lib/version'
-import { BUCKETS, type AppState, type BucketId, type BucketLimits } from '../types'
+import {
+  BUCKETS,
+  type AppState,
+  type BucketId,
+  type BucketLimits,
+  type Category,
+} from '../types'
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>
@@ -13,6 +20,7 @@ type Props = {
   state: AppState
   onBudgetChange: (paise: number) => void
   onLimitsChange: (limits: BucketLimits) => void
+  onAddCategory: (category: Category) => void
   onImport: (state: AppState) => void
   onClear: () => void
 }
@@ -21,6 +29,7 @@ export default function SettingsView({
   state,
   onBudgetChange,
   onLimitsChange,
+  onAddCategory,
   onImport,
   onClear,
 }: Props) {
@@ -33,6 +42,10 @@ export default function SettingsView({
   })
   const [limitsError, setLimitsError] = useState('')
   const [limitsSaved, setLimitsSaved] = useState(false)
+  const [newLabel, setNewLabel] = useState('')
+  const [newEmoji, setNewEmoji] = useState('')
+  const [categoryError, setCategoryError] = useState('')
+  const [categoryOk, setCategoryOk] = useState(false)
   const [saved, setSaved] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null)
@@ -93,6 +106,30 @@ export default function SettingsView({
     onLimitsChange(next)
     setLimitsSaved(true)
     window.setTimeout(() => setLimitsSaved(false), 2000)
+  }
+
+  function addCategory() {
+    const label = newLabel.trim()
+    if (label === '') {
+      setCategoryError('Enter a category name.')
+      setCategoryOk(false)
+      return
+    }
+    if (
+      state.categories.some(
+        (item) => item.label.toLowerCase() === label.toLowerCase(),
+      )
+    ) {
+      setCategoryError('This category already exists.')
+      setCategoryOk(false)
+      return
+    }
+    setCategoryError('')
+    onAddCategory(makeCategory(label, newEmoji.trim(), state.categories))
+    setNewLabel('')
+    setNewEmoji('')
+    setCategoryOk(true)
+    window.setTimeout(() => setCategoryOk(false), 2000)
   }
 
   async function install() {
@@ -229,6 +266,63 @@ export default function SettingsView({
         <p className="hint">
           Each limit resets each month. Pick a sub category on every expense.
           Savings is a goal to reach, not spending.
+        </p>
+      </section>
+
+      <div className="section-head">
+        <h2>Categories</h2>
+        <span>
+          {state.categories.length === 1
+            ? '1 category'
+            : `${state.categories.length} categories`}
+        </span>
+      </div>
+      <section className="card pad">
+        <div className="cat-pills">
+          {state.categories.map((item) => (
+            <span className="chip static" key={item.id}>
+              <span className="emoji" aria-hidden="true">
+                {item.emoji}
+              </span>
+              {item.label}
+            </span>
+          ))}
+        </div>
+        <label className="field-label" htmlFor="new-category">
+          New category
+        </label>
+        <div className="cat-add">
+          <input
+            className="input emoji-input"
+            value={newEmoji}
+            maxLength={8}
+            aria-label="Category emoji"
+            placeholder="🏷️"
+            onChange={(event) => {
+              setNewEmoji(event.target.value)
+              setCategoryOk(false)
+            }}
+          />
+          <input
+            id="new-category"
+            className="input"
+            value={newLabel}
+            maxLength={MAX_CATEGORY_LABEL}
+            placeholder="Gifts"
+            onChange={(event) => {
+              setNewLabel(event.target.value)
+              setCategoryOk(false)
+            }}
+          />
+          <button type="button" className="btn primary" onClick={addCategory}>
+            Add
+          </button>
+        </div>
+        {categoryError && <p className="form-error">{categoryError}</p>}
+        {categoryOk && <p className="form-ok">Category added.</p>}
+        <p className="hint">
+          New categories show up in the expense sheet. You can also pick an
+          emoji for each one.
         </p>
       </section>
 

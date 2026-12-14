@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { formatINR, parseRupees, todayISO } from '../lib/format'
-import { CATEGORIES, BUCKETS, type BucketId, type CategoryId, type Expense } from '../types'
+import { categoryList } from '../lib/categories'
+import { BUCKETS, type BucketId, type CategoryId, type Expense } from '../types'
 
 type Props = {
   expense: Expense | null
@@ -107,7 +108,7 @@ export default function ExpenseSheet({
           Category
         </span>
         <div className="chips" role="group" aria-labelledby="category-label">
-          {CATEGORIES.map((item) => (
+          {categoryList().map((item) => (
             <button
               key={item.id}
               type="button"

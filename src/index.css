@@ -381,6 +381,43 @@ p {
   margin-top: 0;
 }
 
+/* ---------- Settings categories ---------- */
+
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-pills .chip {
+  flex-direction: row;
+  gap: 6px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+}
+
+.cat-pills .chip .emoji {
+  font-size: 15px;
+}
+
+.cat-add {
+  display: grid;
+  grid-template-columns: 62px 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.cat-add .btn {
+  padding: 11px 14px;
+}
+
+.emoji-input {
+  text-align: center;
+  font-size: 18px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
 /* ---------- Monthly chart ---------- */
 
 .chart-note {

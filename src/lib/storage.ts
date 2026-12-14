@@ -6,18 +6,56 @@ import {
   type AppState,
   type BucketId,
   type BucketLimits,
+  type Category,
   type CategoryId,
   type Expense,
 } from '../types'
+import { MAX_CATEGORY_LABEL } from './categories'
 import { formatINR } from './format'
 
 const STORAGE_KEY = 'kharcha:v1'
 
-const CATEGORY_IDS = new Set<string>(CATEGORIES.map((c) => c.id))
 const BUCKET_IDS = new Set<string>(BUCKETS.map((b) => b.id))
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const COLOR_RE = /^#[0-9a-f]{6}$/i
 
-function cleanExpense(value: unknown): Expense | null {
+function cleanCategory(value: unknown): Category | null {
+  if (typeof value !== 'object' || value === null) return null
+  const item = value as Record<string, unknown>
+  const id = typeof item.id === 'string' ? item.id.trim() : ''
+  const label =
+    typeof item.label === 'string'
+      ? item.label.trim().slice(0, MAX_CATEGORY_LABEL)
+      : ''
+  if (id === '' || label === '') return null
+  return {
+    id,
+    label,
+    emoji:
+      typeof item.emoji === 'string' && item.emoji.trim() !== ''
+        ? item.emoji.trim().slice(0, 8)
+        : '🏷️',
+    color: COLOR_RE.test(String(item.color)) ? String(item.color) : '#7a7f74',
+  }
+}
+
+/** Default categories first, then the saved ones that are not defaults. */
+function cleanCategories(value: unknown): Category[] {
+  const list: Category[] = []
+  const seen = new Set<string>()
+  for (const item of Array.isArray(value) ? value : []) {
+    const category = cleanCategory(item)
+    if (!category || seen.has(category.id)) continue
+    seen.add(category.id)
+    list.push(category)
+  }
+  const custom = list.filter(
+    (c) => !CATEGORIES.some((def) => def.id === c.id),
+  )
+  return [...CATEGORIES, ...custom]
+}
+
+function cleanExpense(value: unknown, categoryIds: Set<string>): Expense | null {
   if (typeof value !== 'object' || value === null) return null
   const item = value as Record<string, unknown>
   const amount = Number(item.amountPaise)
@@ -25,7 +63,7 @@ function cleanExpense(value: unknown): Expense | null {
   if (!Number.isFinite(amount) || amount <= 0) return null
   if (!DATE_RE.test(date)) return null
   const category = (
-    CATEGORY_IDS.has(String(item.category)) ? item.category : 'other'
+    categoryIds.has(String(item.category)) ? item.category : 'other'
   ) as CategoryId
   const bucket = (
     BUCKET_IDS.has(String(item.bucket)) ? item.bucket : 'need'
@@ -52,8 +90,10 @@ export function normalizeState(value: unknown): AppState | null {
   if (typeof value !== 'object' || value === null) return null
   const data = value as Record<string, unknown>
   if (!Array.isArray(data.expenses)) return null
+  const categories = cleanCategories(data.categories)
+  const categoryIds = new Set<string>(categories.map((c) => c.id))
   const expenses = data.expenses
-    .map(cleanExpense)
+    .map((e) => cleanExpense(e, categoryIds))
     .filter((e): e is Expense => e !== null)
   const budget = Number(data.monthlyBudgetPaise)
   const rawLimits =
@@ -70,6 +110,7 @@ export function normalizeState(value: unknown): AppState | null {
   return {
     version: 1,
     expenses,
+    categories,
     bucketLimits,
     monthlyBudgetPaise:
       Number.isFinite(budget) && budget > 0
@@ -102,6 +143,7 @@ export function exportState(state: AppState): void {
     exportedAt: new Date().toISOString(),
     monthlyBudgetPaise: state.monthlyBudgetPaise,
     bucketLimits: state.bucketLimits,
+    categories: state.categories,
     expenses: state.expenses,
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], {

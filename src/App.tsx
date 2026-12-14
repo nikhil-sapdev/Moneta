@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { currentMonthKey } from './lib/format'
+import { setCategoryList } from './lib/categories'
 import { loadState, saveState } from './lib/storage'
-import { type AppState, type Expense } from './types'
+import { type AppState, type Category, type Expense } from './types'
 import ExpenseSheet from './views/ExpenseSheet'
 import History from './views/History'
 import Home from './views/Home'
@@ -55,9 +56,19 @@ export default function App() {
   const [month, setMonth] = useState(currentMonthKey)
   const [sheet, setSheet] = useState<{ expense: Expense | null } | null>(null)
 
+  // Children read categories while they render, so this runs before them.
+  setCategoryList(state.categories)
+
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  function addCategory(category: Category) {
+    setState((current) => ({
+      ...current,
+      categories: [...current.categories, category],
+    }))
+  }
 
   function saveExpense(expense: Expense) {
     setState((current) => {
@@ -116,6 +127,7 @@ export default function App() {
           onLimitsChange={(limits) =>
             setState((current) => ({ ...current, bucketLimits: limits }))
           }
+          onAddCategory={addCategory}
           onImport={(next) => setState(next)}
           onClear={() =>
             setState((current) => ({

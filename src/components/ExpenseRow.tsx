@@ -1,5 +1,6 @@
 import { formatINR, formatDay } from '../lib/format'
-import { categoryOf, type Expense } from '../types'
+import { categoryOf } from '../lib/categories'
+import { type Expense } from '../types'
 
 type Props = {
   expense: Expense

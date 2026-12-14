@@ -8,10 +8,10 @@ import {
   formatINR,
   monthLabel,
 } from '../lib/format'
+import { categoryOf } from '../lib/categories'
 import {
   BUCKETS,
   bucketOf,
-  categoryOf,
   type BucketId,
   type BucketLimits,
   type Expense,
@@ -67,7 +67,7 @@ export default function Home({
       totals.set(e.category, (totals.get(e.category) ?? 0) + e.amountPaise)
     }
     return [...totals.entries()]
-      .map(([id, total]) => ({ category: categoryOf(id as never), total }))
+      .map(([id, total]) => ({ category: categoryOf(id), total }))
       .sort((a, b) => b.total - a.total)
   }, [spendExpenses])
 
