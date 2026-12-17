@@ -86,7 +86,19 @@ function cleanExpense(
       typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
         ? item.createdAt
         : Date.now(),
+    ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+      ? { updatedAt: item.updatedAt }
+      : {}),
   }
+}
+
+/** Check one expense that came from the cloud. Any category id is kept. */
+export function parseExpense(value: unknown): Expense | null {
+  const category =
+    typeof value === 'object' && value !== null
+      ? String((value as Record<string, unknown>).category)
+      : ''
+  return cleanExpense(value, new Set([category]), category)
 }
 
 /** Check imported or stored data. Returns null when it is not usable. */

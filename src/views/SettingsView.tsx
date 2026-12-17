@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { makeCategory, MAX_CATEGORY_LABEL } from '../lib/categories'
 import { countLabel, formatINR, parseRupees } from '../lib/format'
 import { exportState, normalizeState } from '../lib/storage'
+import type { CloudSync } from '../lib/useCloudSync'
 import { APP_VERSION } from '../lib/version'
 import {
   BUCKETS,
@@ -18,6 +19,7 @@ type InstallEvent = Event & {
 
 type Props = {
   state: AppState
+  cloud: CloudSync
   onBudgetChange: (paise: number) => void
   onLimitsChange: (limits: BucketLimits) => void
   onAddCategory: (category: Category) => void
@@ -27,8 +29,22 @@ type Props = {
   onClear: () => void
 }
 
+function syncText(cloud: CloudSync): string {
+  if (cloud.error) return cloud.error
+  if (cloud.status === 'syncing') return 'Syncing…'
+  if (cloud.status === 'offline') return 'Offline. Will sync when back online.'
+  if (cloud.lastSynced) {
+    return `Synced at ${new Date(cloud.lastSynced).toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+    })}`
+  }
+  return 'Waiting to sync…'
+}
+
 export default function SettingsView({
   state,
+  cloud,
   onBudgetChange,
   onLimitsChange,
   onAddCategory,
@@ -61,6 +77,11 @@ export default function SettingsView({
   )
   const fileRef = useRef<HTMLInputElement>(null)
   const [importMessage, setImportMessage] = useState('')
+  const { configured: cloudConfigured, preload: preloadCloud } = cloud
+
+  useEffect(() => {
+    if (cloudConfigured) preloadCloud()
+  }, [cloudConfigured, preloadCloud])
 
   useEffect(() => {
     const onOnline = () => setOnline(true)
@@ -239,7 +260,9 @@ export default function SettingsView({
   function clearAll() {
     if (
       window.confirm(
-        'Delete all expenses and the budget? This cannot be undone. Export a backup first if you need one.',
+        `Delete all expenses and the budget? ${
+          cloud.user ? 'They are also deleted from your cloud account. ' : ''
+        }This cannot be undone. Export a backup first if you need one.`,
       )
     ) {
       onClear()
@@ -485,11 +508,76 @@ export default function SettingsView({
             <p className="row-title">Status</p>
             <p className="row-sub">
               {online
-                ? 'Online. Data stays on this device.'
+                ? cloud.user
+                  ? 'Online. Data is backed up to your account.'
+                  : 'Online. Data stays on this device.'
                 : 'Offline. You can still add expenses.'}
             </p>
           </div>
         </div>
+      </section>
+
+      <div className="section-head">
+        <h2>Cloud sync</h2>
+      </div>
+      <section className="card">
+        {!cloud.configured ? (
+          <div className="row">
+            <div>
+              <p className="row-title">Not set up</p>
+              <p className="row-sub">
+                This build has no Firebase project. See the README to turn on
+                free cloud sync.
+              </p>
+            </div>
+          </div>
+        ) : cloud.user ? (
+          <>
+            <div className="row">
+              <div>
+                <p className="row-title">{cloud.user.email ?? 'Signed in'}</p>
+                <p className="row-sub">{syncText(cloud)}</p>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                disabled={cloud.status === 'syncing'}
+                onClick={cloud.syncNow}
+              >
+                Sync now
+              </button>
+            </div>
+            <div className="row">
+              <div>
+                <p className="row-title">Sign out</p>
+                <p className="row-sub">
+                  Stops syncing. Your data stays here and in the cloud.
+                </p>
+              </div>
+              <button type="button" className="btn" onClick={cloud.signOut}>
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="row">
+            <div>
+              <p className="row-title">Back up and sync</p>
+              <p className="row-sub">
+                {cloud.error ||
+                  'Sign in with Google to keep expenses in your own cloud account and share them across devices.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={cloud.checking}
+              onClick={cloud.signIn}
+            >
+              Sign in
+            </button>
+          </div>
+        )}
       </section>
 
       <div className="section-head">
@@ -540,8 +628,8 @@ export default function SettingsView({
 
       <p className="footnote">
         Kharcha keeps everything in this browser. Clearing browser data or
-        uninstalling the app removes your expenses. Export a backup to keep
-        them safe.
+        uninstalling the app removes your expenses unless cloud sync is on.
+        Export a backup to keep them safe.
       </p>
     </div>
   )

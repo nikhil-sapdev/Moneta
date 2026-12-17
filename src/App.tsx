@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { currentMonthKey } from './lib/format'
 import { replacementCategory, setCategoryList } from './lib/categories'
 import { loadState, saveState } from './lib/storage'
+import { useCloudSync } from './lib/useCloudSync'
 import { markVersionSeen, pendingVersion } from './lib/update'
 import { type AppState, type Category, type Expense } from './types'
 import UpdateNotice from './components/UpdateNotice'
@@ -61,6 +62,8 @@ export default function App() {
     pendingVersion,
   )
 
+  const cloud = useCloudSync(state, setState)
+
   // Children read categories while they render, so this runs before them.
   setCategoryList(state.categories)
 
@@ -98,7 +101,7 @@ export default function App() {
         categories: remaining,
         expenses: current.expenses.map((expense) =>
           expense.category === id
-            ? { ...expense, category: target.id }
+            ? { ...expense, category: target.id, updatedAt: Date.now() }
             : expense,
         ),
       }
@@ -161,6 +164,7 @@ export default function App() {
       {tab === 'settings' && (
         <SettingsView
           state={state}
+          cloud={cloud}
           onBudgetChange={(paise) =>
             setState((current) => ({ ...current, monthlyBudgetPaise: paise }))
           }

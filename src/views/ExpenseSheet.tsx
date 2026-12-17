@@ -54,6 +54,7 @@ export default function ExpenseSheet({
       date,
       note: note.trim(),
       createdAt: expense?.createdAt ?? Date.now(),
+      updatedAt: Date.now(),
     })
   }
 

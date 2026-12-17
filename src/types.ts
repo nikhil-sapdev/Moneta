@@ -49,6 +49,8 @@ export type Expense = {
   date: string
   note: string
   createdAt: number
+  /** Last edit time. Cloud sync uses it to pick the newer copy. */
+  updatedAt?: number
 }
 
 export type AppState = {
