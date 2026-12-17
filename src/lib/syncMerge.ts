@@ -7,6 +7,7 @@ import type {
   Expense,
   RecurringPayment,
   ThemePreference,
+  Transfer,
 } from '../types'
 
 /** The app settings that sync as one unit. */
@@ -17,6 +18,8 @@ export type Settings = {
   categories: Category[]
   accounts: Account[]
   recurringPayments: RecurringPayment[]
+  transfers: Transfer[]
+  incomeCategoriesSeeded: boolean
   theme: ThemePreference
 }
 
@@ -69,6 +72,8 @@ export function pickSettings(state: AppState): Settings {
     categories: state.categories,
     accounts: state.accounts,
     recurringPayments: state.recurringPayments,
+    transfers: state.transfers,
+    incomeCategoriesSeeded: state.incomeCategoriesSeeded,
     theme: state.theme,
   }
 }
@@ -164,12 +169,26 @@ export function planSync(input: {
       // Keep categories that this device's own expenses still use.
       const known = new Set(merged.categories.map((c) => c.id))
       const used = new Set(local.expenses.map((e) => e.category))
+      const incomeCategoryIds = new Set([
+        'salary',
+        'freelance',
+        'investment',
+        'refund',
+        'gift-income',
+      ])
       const extra = local.categories.filter(
-        (c) => used.has(c.id) && !known.has(c.id),
+        (c) =>
+          !known.has(c.id) && (used.has(c.id) || incomeCategoryIds.has(c.id)),
       )
       const knownAccounts = new Set(merged.accounts.map((account) => account.id))
       const extraAccounts = local.accounts.filter(
         (account) => !knownAccounts.has(account.id),
+      )
+      const knownTransfers = new Set(
+        merged.transfers.map((transfer) => transfer.id),
+      )
+      const extraTransfers = local.transfers.filter(
+        (transfer) => !knownTransfers.has(transfer.id),
       )
       const knownPayments = new Set(
         merged.recurringPayments.map((payment) => payment.id),
@@ -180,7 +199,8 @@ export function planSync(input: {
       if (
         extra.length > 0 ||
         extraAccounts.length > 0 ||
-        extraPayments.length > 0
+        extraPayments.length > 0 ||
+        extraTransfers.length > 0
       ) {
         merged = {
           ...merged,
@@ -190,6 +210,7 @@ export function planSync(input: {
             ...merged.recurringPayments,
             ...extraPayments,
           ],
+          transfers: [...merged.transfers, ...extraTransfers],
         }
         pushSettings = merged
       }

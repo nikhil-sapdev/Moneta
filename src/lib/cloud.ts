@@ -133,6 +133,8 @@ function toSettings(data: Record<string, unknown>): Settings | null {
         categories: state.categories,
         accounts: state.accounts,
         recurringPayments: state.recurringPayments,
+        transfers: state.transfers,
+        incomeCategoriesSeeded: state.incomeCategoriesSeeded,
         theme: state.theme,
       }
     : null
@@ -142,6 +144,7 @@ function expenseFields(expense: Expense) {
   return {
     type: 'expense',
     id: expense.id,
+    kind: expense.kind,
     amountPaise: expense.amountPaise,
     currency: expense.currency,
     accountId: expense.accountId,

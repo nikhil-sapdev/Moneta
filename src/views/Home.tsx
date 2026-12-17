@@ -14,7 +14,6 @@ import {
 import { categoryOf } from '../lib/categories'
 import {
   BUCKETS,
-  bucketOf,
   type BucketId,
   type Account,
   type BucketLimits,
@@ -62,22 +61,16 @@ export default function Home({
     [expenses, month],
   )
 
-  // Money moved to savings is not spending.
-  const spendExpenses = monthExpenses.filter((e) => e.bucket !== 'savings')
-  const saved = monthExpenses
-    .filter((e) => e.bucket === 'savings')
-    .reduce((sum, e) => sum + baseOf(e), 0)
-
+  const spendExpenses = monthExpenses.filter(
+    (e) => e.kind === 'expense' && e.bucket !== 'savings',
+  )
+  const income = monthExpenses
+    .filter((expense) => expense.kind === 'income')
+    .reduce((sum, expense) => sum + baseOf(expense), 0)
   const spent = spendExpenses.reduce((sum, e) => sum + baseOf(e), 0)
   const left = budgetPaise - spent
   const progress =
     budgetPaise > 0 ? Math.min(100, Math.round((spent / budgetPaise) * 100)) : 0
-
-  const savingsLimit = bucketLimits.savings
-  const savedPct =
-    savingsLimit > 0 ? Math.min(100, Math.round((saved / savingsLimit) * 100)) : 0
-  const toGo = savingsLimit - saved
-  const savingsColor = bucketOf('savings').color
 
   const byCategory = useMemo(() => {
     const totals = new Map<string, number>()
@@ -91,17 +84,26 @@ export default function Home({
 
   const bucketSpent = useMemo(() => {
     const totals: Record<BucketId, number> = { need: 0, want: 0, savings: 0 }
-    for (const e of monthExpenses) totals[e.bucket] += baseOf(e)
+    for (const e of monthExpenses) {
+      if (e.kind === 'expense') totals[e.bucket] += baseOf(e)
+    }
     return totals
   }, [monthExpenses])
 
   const recent = monthExpenses.slice(0, 5)
   const isFuture = month >= currentMonthKey()
   const allSpending = expenses
-    .filter((expense) => expense.bucket !== 'savings')
+    .filter(
+      (expense) => expense.kind === 'expense' && expense.bucket !== 'savings',
+    )
     .reduce((sum, expense) => sum + baseOf(expense), 0)
   const allSavings = expenses
-    .filter((expense) => expense.bucket === 'savings')
+    .filter(
+      (expense) => expense.kind === 'expense' && expense.bucket === 'savings',
+    )
+    .reduce((sum, expense) => sum + baseOf(expense), 0)
+  const allIncome = expenses
+    .filter((expense) => expense.kind === 'income')
     .reduce((sum, expense) => sum + baseOf(expense), 0)
   const convertedBalances = accounts
     .filter((account) => account.balancePaise > 0)
@@ -127,7 +129,7 @@ export default function Home({
           : amount),
     0,
   )
-  const netWorth = openingBalances + allSavings - allSpending
+  const netWorth = openingBalances + allIncome + allSavings - allSpending
   const hasOpeningBalances = accounts.some((account) => account.balancePaise > 0)
 
   return (
@@ -201,6 +203,9 @@ export default function Home({
               : `${formatMoney(-left)} over`}
           </span>
         </div>
+        {income > 0 && (
+          <div className="budget-income">Income this month · {formatMoney(income)}</div>
+        )}
       </section>
 
           <section className="card pad net-worth-card">
@@ -213,6 +218,7 @@ export default function Home({
             </div>
             <div className="net-worth-breakdown">
               <span>Balances {formatMoney(openingBalances)}</span>
+              <span>+ Income {formatMoney(allIncome)}</span>
               <span>+ Saved {formatMoney(allSavings)}</span>
               <span>− Spent {formatMoney(allSpending)}</span>
             </div>
@@ -231,42 +237,15 @@ export default function Home({
       <CurrencyNote expenses={monthExpenses} />
 
       <div className="section-head">
-        <h2>Savings</h2>
-        <span>Limit {formatMoney(savingsLimit)}</span>
-      </div>
-      <section className="card pad saved-card">
-        <div className="bucket-head">
-          <span className="bucket-name">
-            <span
-              className="bucket-dot"
-              style={{ background: savingsColor }}
-              aria-hidden="true"
-            />
-            Saved this month
-          </span>
-          <span className="bucket-amount">{formatMoney(saved)}</span>
-        </div>
-        <span className="bucket-bar">
-          <span style={{ width: `${savedPct}%`, background: savingsColor }} />
-        </span>
-        <span className={`saved-note${toGo <= 0 ? ' met' : ''}`}>
-          {savingsLimit === 0
-            ? 'Set a Savings limit in Settings'
-            : toGo > 0
-              ? `${formatMoney(toGo)} to go`
-              : 'Limit met'}
-        </span>
-      </section>
-
-      <div className="section-head">
-        <h2>Needs and wants</h2>
+        <h2>Needs, wants and savings</h2>
         <span>Limits</span>
       </div>
       <section className="card pad bucket-card">
-        {BUCKETS.filter((bucket) => bucket.id !== 'savings').map((bucket) => {
+        {BUCKETS.map((bucket) => {
           const spentHere = bucketSpent[bucket.id]
           const limit = bucketLimits[bucket.id]
-          const over = spentHere > limit
+          const isSavings = bucket.id === 'savings'
+          const over = !isSavings && spentHere > limit
           const pct =
             limit > 0 ? Math.min(100, Math.round((spentHere / limit) * 100)) : 0
           return (
@@ -296,6 +275,13 @@ export default function Home({
               {over && (
                 <span className="bucket-over">
                   {formatMoney(spentHere - limit)} over limit
+                </span>
+              )}
+              {isSavings && (
+                <span className={`saved-note${spentHere >= limit ? ' met' : ''}`}>
+                  {spentHere >= limit
+                    ? 'Savings goal met'
+                    : `${formatMoney(limit - spentHere)} to go`}
                 </span>
               )}
             </div>

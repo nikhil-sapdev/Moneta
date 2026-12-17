@@ -16,7 +16,14 @@ export const CATEGORIES: Category[] = [
   { id: 'health', label: 'Health', emoji: '💊', color: '#2f9e6e' },
   { id: 'fun', label: 'Fun', emoji: '🎬', color: '#d2a02f' },
   { id: 'other', label: 'Other', emoji: '📦', color: '#7a7f74' },
+  { id: 'salary', label: 'Salary', emoji: '💼', color: '#21875d' },
+  { id: 'freelance', label: 'Freelance', emoji: '🧑‍💻', color: '#367bb5' },
+  { id: 'investment', label: 'Investments', emoji: '📈', color: '#5b8f4e' },
+  { id: 'refund', label: 'Refund', emoji: '↩️', color: '#8a65b7' },
+  { id: 'gift-income', label: 'Gifts received', emoji: '🎁', color: '#c06b7b' },
 ]
+
+export type TransactionKind = 'expense' | 'income'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
@@ -71,6 +78,7 @@ export const DEFAULT_BUCKET_LIMITS: BucketLimits = {
 
 export type Expense = {
   id: string
+  kind: TransactionKind
   /** Amount in the minor units of `currency`, for example paise or cents. */
   amountPaise: number
   /** ISO 4217 code, for example "INR" or "USD". */
@@ -90,6 +98,7 @@ export type Expense = {
 
 export type RecurringPayment = {
   id: string
+  kind: TransactionKind
   name: string
   /** Amount in the minor units of `currency`. */
   amountPaise: number
@@ -104,6 +113,18 @@ export type RecurringPayment = {
   updatedAt?: number
 }
 
+export type Transfer = {
+  id: string
+  amountPaise: number
+  currency: string
+  fromAccountId: string
+  toAccountId: string
+  date: string
+  note: string
+  createdAt: number
+  updatedAt?: number
+}
+
 export type AppState = {
   version: 1
   expenses: Expense[]
@@ -112,6 +133,8 @@ export type AppState = {
   /** Places expenses belong to, such as a bank account or credit card. */
   accounts: Account[]
   recurringPayments: RecurringPayment[]
+  transfers: Transfer[]
+  incomeCategoriesSeeded: boolean
   theme: ThemePreference
   /** Currency for new expenses. Budget and limits are in this currency. */
   defaultCurrency: string
@@ -127,6 +150,8 @@ export const DEFAULT_STATE: AppState = {
   categories: CATEGORIES,
   accounts: DEFAULT_ACCOUNTS,
   recurringPayments: [],
+  transfers: [],
+  incomeCategoriesSeeded: true,
   theme: 'system',
   defaultCurrency: 'INR',
   monthlyBudgetPaise: DEFAULT_BUDGET_PAISE,

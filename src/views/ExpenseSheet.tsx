@@ -8,7 +8,7 @@ import {
 } from '../lib/currency'
 import { todayISO } from '../lib/format'
 import { categoryList } from '../lib/categories'
-import { BUCKETS, type Account, type BucketId, type CategoryId, type Expense } from '../types'
+import { BUCKETS, type Account, type BucketId, type CategoryId, type Expense, type TransactionKind } from '../types'
 
 type Props = {
   expense: Expense | null
@@ -27,6 +27,7 @@ export default function ExpenseSheet({
   onSave,
   onDelete,
 }: Props) {
+  const [kind, setKind] = useState<TransactionKind>(expense?.kind ?? 'expense')
   const [currency, setCurrency] = useState(
     expense?.currency ?? defaultCurrency,
   )
@@ -63,6 +64,7 @@ export default function ExpenseSheet({
     }
     onSave({
       id: expense?.id ?? crypto.randomUUID(),
+      kind,
       amountPaise: minor,
       currency,
       accountId,
@@ -77,7 +79,7 @@ export default function ExpenseSheet({
 
   function remove() {
     if (!expense) return
-    if (window.confirm(`Delete ${formatMoney(expense.amountPaise, expense.currency)} expense?`)) {
+    if (window.confirm(`Delete this ${expense.kind === 'income' ? 'income' : 'expense'} of ${formatMoney(expense.amountPaise, expense.currency)}?`)) {
       onDelete(expense.id)
     }
   }
@@ -88,13 +90,13 @@ export default function ExpenseSheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={expense ? 'Edit expense' : 'New expense'}
+        aria-label={expense ? `Edit ${expense.kind}` : `New ${kind}`}
         onClick={(event) => event.stopPropagation()}
         onSubmit={submit}
       >
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
-          <h2>{expense ? 'Edit expense' : 'New expense'}</h2>
+          <h2>{expense ? `Edit ${kind}` : `New ${kind}`}</h2>
           <button
             type="button"
             className="icon-btn"
@@ -102,6 +104,20 @@ export default function ExpenseSheet({
             onClick={onClose}
           >
             ✕
+          </button>
+        </div>
+
+        <div className="transaction-switch" role="group" aria-label="Record type">
+          <button type="button" aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>
+            Expense
+          </button>
+          <button type="button" aria-pressed={kind === 'income'} onClick={() => {
+            setKind('income')
+            if (!['salary', 'freelance', 'investment', 'refund', 'gift-income'].includes(category)) {
+              setCategory('salary')
+            }
+          }}>
+            Income
           </button>
         </div>
 
@@ -170,22 +186,27 @@ export default function ExpenseSheet({
           ))}
         </div>
 
-        <span className="field-label" id="bucket-label">
-          Sub category
-        </span>
-        <div className="chips three" role="group" aria-labelledby="bucket-label">
-          {BUCKETS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="chip"
-              aria-pressed={bucket === item.id}
-              onClick={() => setBucket(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {kind === 'expense' && (
+          <>
+            <span className="field-label" id="bucket-label">
+              Sub category
+            </span>
+            <div className="chips three" role="group" aria-labelledby="bucket-label">
+              {BUCKETS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={bucket === item.id}
+                  onClick={() => setBucket(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+          </>
+        )}
 
         <div className="field-row">
           <div>
@@ -224,7 +245,7 @@ export default function ExpenseSheet({
             </button>
           )}
           <button type="submit" className="btn primary">
-            {expense ? 'Save changes' : 'Add expense'}
+            {expense ? 'Save changes' : kind === 'income' ? 'Add income' : 'Add expense'}
           </button>
         </div>
       </form>

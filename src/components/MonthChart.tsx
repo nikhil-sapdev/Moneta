@@ -22,7 +22,7 @@ export default function MonthChart({ expenses, months = 6, onPickMonth }: Props)
   const current = currentMonthKey()
   const totals = new Map<string, number>()
   for (const e of expenses) {
-    if (e.bucket === 'savings') continue
+    if (e.kind === 'income' || e.bucket === 'savings') continue
     const key = e.date.slice(0, 7)
     totals.set(key, (totals.get(key) ?? 0) + baseOf(e))
   }

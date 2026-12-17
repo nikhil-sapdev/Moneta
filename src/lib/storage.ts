@@ -13,6 +13,7 @@ import {
   type Expense,
   type RecurringPayment,
   type ThemePreference,
+  type Transfer,
 } from '../types'
 import { MAX_CATEGORY_LABEL } from './categories'
 import {
@@ -98,6 +99,48 @@ function cleanCategories(value: unknown): Category[] {
   return list.length > 0 ? list : [...CATEGORIES]
 }
 
+function cleanTransfers(
+  value: unknown,
+  accountIds: Set<string>,
+  fallbackCurrency: string,
+): Transfer[] {
+  const transfers: Transfer[] = []
+  const seen = new Set<string>()
+  for (const raw of Array.isArray(value) ? value : []) {
+    if (typeof raw !== 'object' || raw === null) continue
+    const item = raw as Record<string, unknown>
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    const amount = Number(item.amountPaise)
+    const from = String(item.fromAccountId)
+    const to = String(item.toAccountId)
+    const date = typeof item.date === 'string' ? item.date : ''
+    if (
+      !id || seen.has(id) ||
+      !Number.isFinite(amount) || amount <= 0 ||
+      !accountIds.has(from) || !accountIds.has(to) || from === to ||
+      !DATE_RE.test(date)
+    ) continue
+    seen.add(id)
+    transfers.push({
+      id,
+      amountPaise: Math.round(amount),
+      currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
+      fromAccountId: from,
+      toAccountId: to,
+      date,
+      note: typeof item.note === 'string' ? item.note.slice(0, 120) : '',
+      createdAt:
+        typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+          ? item.createdAt
+          : Date.now(),
+      ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+        ? { updatedAt: item.updatedAt }
+        : {}),
+    })
+  }
+  return transfers
+}
+
 function cleanRecurringPayments(
   value: unknown,
   categoryIds: Set<string>,
@@ -134,6 +177,7 @@ function cleanRecurringPayments(
     ) as BucketId
     payments.push({
       id,
+      kind: item.kind === 'income' ? 'income' : 'expense',
       name,
       amountPaise: Math.round(amount),
       currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
@@ -181,6 +225,7 @@ function cleanExpense(
       typeof item.id === 'string' && item.id !== ''
         ? item.id
         : crypto.randomUUID(),
+    kind: item.kind === 'income' ? 'income' : 'expense',
     amountPaise: Math.round(amount),
     currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
     accountId: accountIds.has(String(item.accountId))
@@ -226,7 +271,19 @@ export function normalizeState(value: unknown): AppState | null {
   if (typeof value !== 'object' || value === null) return null
   const data = value as Record<string, unknown>
   if (!Array.isArray(data.expenses)) return null
-  const categories = cleanCategories(data.categories)
+  const baseCategories = cleanCategories(data.categories)
+  const incomeCategoriesSeeded = data.incomeCategoriesSeeded === true
+  const categories = incomeCategoriesSeeded
+    ? baseCategories
+    : [
+        ...baseCategories,
+        ...CATEGORIES.filter(
+          (category) =>
+            ['salary', 'freelance', 'investment', 'refund', 'gift-income'].includes(
+              category.id,
+            ) && !baseCategories.some((item) => item.id === category.id),
+        ),
+      ]
   const categoryIds = new Set<string>(categories.map((c) => c.id))
   const fallbackId = categories[0].id
   // Data saved before multi-currency support was all in rupees.
@@ -242,6 +299,11 @@ export function normalizeState(value: unknown): AppState | null {
     fallbackId,
     accountIds,
     accounts[0].id,
+    defaultCurrency,
+  )
+  const transfers = cleanTransfers(
+    data.transfers,
+    accountIds,
     defaultCurrency,
   )
   const theme: ThemePreference =
@@ -276,6 +338,8 @@ export function normalizeState(value: unknown): AppState | null {
     categories,
     accounts,
     recurringPayments,
+    transfers,
+    incomeCategoriesSeeded: true,
     theme,
     defaultCurrency,
     bucketLimits,
@@ -328,6 +392,8 @@ export function exportState(state: AppState): void {
     categories: state.categories,
     accounts: state.accounts,
     recurringPayments: state.recurringPayments,
+    transfers: state.transfers,
+    incomeCategoriesSeeded: state.incomeCategoriesSeeded,
     theme: state.theme,
     expenses: state.expenses,
   }

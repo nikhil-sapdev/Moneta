@@ -18,7 +18,13 @@ type Props = {
   onPickMonth: (month: string) => void
 }
 
-type Group = { month: string; spent: number; saved: number; items: Priced[] }
+type Group = {
+  month: string
+  spent: number
+  saved: number
+  income: number
+  items: Priced[]
+}
 
 export default function History({
   expenses,
@@ -41,6 +47,7 @@ export default function History({
       const account = accountNames.get(expense.accountId) ?? ''
       return [
         expense.note,
+        expense.kind,
         category.label,
         category.emoji,
         expense.bucket,
@@ -58,8 +65,15 @@ export default function History({
     const map = new Map<string, Group>()
     for (const expense of sorted) {
       const month = expense.date.slice(0, 7)
-      const group = map.get(month) ?? { month, spent: 0, saved: 0, items: [] }
-      if (expense.bucket === 'savings') group.saved += baseOf(expense)
+      const group = map.get(month) ?? {
+        month,
+        spent: 0,
+        saved: 0,
+        income: 0,
+        items: [],
+      }
+      if (expense.kind === 'income') group.income += baseOf(expense)
+      else if (expense.bucket === 'savings') group.saved += baseOf(expense)
       else group.spent += baseOf(expense)
       group.items.push(expense)
       map.set(month, group)
@@ -69,6 +83,7 @@ export default function History({
 
   const spent = groups.reduce((sum, g) => sum + g.spent, 0)
   const saved = groups.reduce((sum, g) => sum + g.saved, 0)
+  const income = groups.reduce((sum, g) => sum + g.income, 0)
   const foundPieIndex = groups.findIndex((group) => group.month === pieMonth)
   const pieIndex = foundPieIndex >= 0 ? foundPieIndex : 0
   const pieGroup = groups[pieIndex]
@@ -91,9 +106,11 @@ export default function History({
             ? 'Nothing saved yet'
             : query.trim()
               ? `${countLabel(filtered.length, 'result')} found · ${formatMoney(spent)} spent` +
-                (saved > 0 ? ` · ${formatMoney(saved)} saved` : '')
-              : `${countLabel(expenses.length, 'expense')} · ${formatMoney(spent)} spent` +
-                (saved > 0 ? ` · ${formatMoney(saved)} saved` : '')}
+                (saved > 0 ? ` · ${formatMoney(saved)} saved` : '') +
+                (income > 0 ? ` · ${formatMoney(income)} income` : '')
+              : `${countLabel(expenses.length, 'record')} · ${formatMoney(spent)} spent` +
+                (saved > 0 ? ` · ${formatMoney(saved)} saved` : '') +
+                (income > 0 ? ` · ${formatMoney(income)} income` : '')}
         </p>
       </header>
 
@@ -143,11 +160,11 @@ export default function History({
               ›
             </button>
           </div>
-          {pieGroup.spent > 0 ? (
+          {pieGroup.spent + pieGroup.saved > 0 ? (
             <CategoryPie expenses={pieGroup.items} />
           ) : (
             <section className="card empty compact">
-              <p>No spending in {monthLabel(pieGroup.month)}.</p>
+              <p>No allocated spending in {monthLabel(pieGroup.month)}.</p>
             </section>
           )}
         </>
@@ -176,8 +193,9 @@ export default function History({
             <div className="section-head">
               <h2>{monthLabel(group.month)}</h2>
               <span>
-                {formatMoney(group.spent)}
+                {formatMoney(group.spent)} spent
                 {group.saved > 0 ? ` · ${formatMoney(group.saved)} saved` : ''}
+                {group.income > 0 ? ` · ${formatMoney(group.income)} income` : ''}
               </span>
             </div>
             <div className="card">

@@ -8,7 +8,7 @@ import { todayISO } from './lib/format'
 import { loadState, saveState } from './lib/storage'
 import { useCloudSync } from './lib/useCloudSync'
 import { markVersionSeen, pendingVersion } from './lib/update'
-import { type AppState, type Category, type Expense, type RecurringPayment } from './types'
+import { type AppState, type Category, type Expense, type RecurringPayment, type Transfer } from './types'
 import UpdateNotice from './components/UpdateNotice'
 import Accounts from './views/Accounts'
 import ExpenseSheet from './views/ExpenseSheet'
@@ -93,6 +93,10 @@ export default function App() {
     state.expenses.some((e) => e.currency !== state.defaultCurrency) ||
     state.recurringPayments.some(
       (payment) => payment.currency !== state.defaultCurrency,
+    ) ||
+    state.accounts.some(
+      (account) =>
+        account.balancePaise > 0 && account.currency !== state.defaultCurrency,
     )
   const rates = useRates(hasOtherCurrency)
   const recordedExpenses = useMemo(
@@ -181,6 +185,11 @@ export default function App() {
             ? { ...expense, category: target.id, updatedAt: Date.now() }
             : expense,
         ),
+        recurringPayments: current.recurringPayments.map((payment) =>
+          payment.category === id
+            ? { ...payment, category: target.id, updatedAt: Date.now() }
+            : payment,
+        ),
       }
     })
   }
@@ -202,6 +211,27 @@ export default function App() {
         },
       }
     })
+  }
+
+  function saveTransfer(transfer: Transfer) {
+    const exists = state.transfers.some((item) => item.id === transfer.id)
+    setState((current) => ({
+      ...current,
+      transfers: exists
+        ? current.transfers.map((item) =>
+            item.id === transfer.id ? transfer : item,
+          )
+        : [...current.transfers, transfer],
+    }))
+    notify(exists ? 'Transfer updated' : 'Transfer completed')
+  }
+
+  function deleteTransfer(id: string) {
+    setState((current) => ({
+      ...current,
+      transfers: current.transfers.filter((transfer) => transfer.id !== id),
+    }))
+    notify('Transfer deleted')
   }
 
   function saveRecurring(payment: RecurringPayment) {
@@ -249,7 +279,11 @@ export default function App() {
 
   function saveExpense(expense: Expense) {
     const exists = state.expenses.some((item) => item.id === expense.id)
-    notify(exists ? 'Expense updated' : 'Expense added')
+    notify(
+      exists
+        ? `${expense.kind === 'income' ? 'Income' : 'Expense'} updated`
+        : `${expense.kind === 'income' ? 'Income' : 'Expense'} added`,
+    )
     setState((current) => {
       const existing = current.expenses.some((e) => e.id === expense.id)
       return {
@@ -264,7 +298,11 @@ export default function App() {
   }
 
   function deleteExpense(id: string) {
-    notify('Expense deleted')
+    notify(
+      state.expenses.find((expense) => expense.id === id)?.kind === 'income'
+        ? 'Income deleted'
+        : 'Expense deleted',
+    )
     setState((current) => ({
       ...current,
       expenses: current.expenses.filter((e) => e.id !== id),
@@ -309,6 +347,7 @@ export default function App() {
         <Accounts
           accounts={state.accounts}
           expenses={priced}
+          transfers={state.transfers}
           defaultCurrency={state.defaultCurrency}
           onAdd={(account) => {
             setState((current) => ({
@@ -326,6 +365,8 @@ export default function App() {
             }))
             notify('Account updated')
           }}
+          onSaveTransfer={saveTransfer}
+          onDeleteTransfer={deleteTransfer}
         />
       )}
 
@@ -354,6 +395,7 @@ export default function App() {
               ...current,
               expenses: [],
               recurringPayments: [],
+              transfers: [],
             }))
           }
         />

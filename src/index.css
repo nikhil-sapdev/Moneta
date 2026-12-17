@@ -286,6 +286,120 @@ p {
   font-weight: 650;
 }
 
+/* ---------- Income and account transfers ---------- */
+
+.transaction-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--bg);
+}
+
+.transaction-switch button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.transaction-switch button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.transfer-account-fields,
+.recurring-fields {
+  grid-template-columns: 1fr 1fr;
+}
+
+.transfers-head {
+  align-items: center;
+}
+
+.transfer-month-nav {
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+.transfer-month-nav strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.transfer-hint {
+  margin: -2px 4px 12px;
+}
+
+.transfers-list {
+  overflow: hidden;
+}
+
+.transfer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.transfer-row:last-child {
+  border-bottom: 0;
+}
+
+.transfer-row:active {
+  background: var(--hover);
+}
+
+.transfer-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 20px;
+}
+
+.expense.income .expense-amount,
+.expense.income .expense-title {
+  color: var(--accent-ink);
+}
+
+.budget-income {
+  margin-top: 11px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.empty.compact {
+  margin-top: 0;
+  padding: 20px;
+}
+
+.empty.compact p {
+  margin: 0;
+}
+
 /* ---------- Home tabs and recurring payments ---------- */
 
 .home-tabs {

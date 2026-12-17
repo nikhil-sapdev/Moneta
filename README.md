@@ -19,6 +19,10 @@ The screenshots use made-up sample data.
 
 ## Features
 
+- **Transfers**: move money between accounts without counting it as spending
+  or income, and review transfers by month.
+- **Income**: record one-off or recurring income with dedicated income categories.
+  Income is shown in History and net worth, but does not use Need/Want/Savings.
 - **Accounts**: add cash, current and savings accounts, or credit cards, then
   choose where each expense belongs.
 - **Multi-currency**: pick a default currency in Settings, and change the

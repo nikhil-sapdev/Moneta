@@ -288,7 +288,7 @@ export default function SettingsView({
   function clearAll() {
     if (
       window.confirm(
-        `Delete all expenses and the budget? ${
+        `Delete all expenses, income, transfers and recurring records? ${
           cloud.user ? 'They are also deleted from your cloud account. ' : ''
         }This cannot be undone. Export a backup first if you need one.`,
       )
@@ -780,7 +780,7 @@ export default function SettingsView({
         <div className="row">
           <div>
             <p className="row-title">Delete all data</p>
-            <p className="row-sub">Removes every expense and the budget.</p>
+            <p className="row-sub">Removes expenses, income, transfers and recurring records.</p>
           </div>
           <button type="button" className="btn danger" onClick={clearAll}>
             Delete

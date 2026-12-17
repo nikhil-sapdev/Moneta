@@ -8,23 +8,28 @@ import {
   parseAmount,
   toInputAmount,
 } from '../lib/currency'
-import { currentMonthKey, monthLabel } from '../lib/format'
+import { addMonths, currentMonthKey, formatDay, monthLabel } from '../lib/format'
 import {
   ACCOUNT_TYPES,
   accountTypeOf,
   type Account,
   type AccountType,
+  type Transfer,
 } from '../types'
 import { APP_VERSION } from '../lib/version'
+import TransferSheet from './TransferSheet'
 
 const MAX_ACCOUNT_NAME = 40
 
 type Props = {
   accounts: Account[]
   expenses: Priced[]
+  transfers: Transfer[]
   defaultCurrency: string
   onAdd: (account: Account) => void
   onUpdate: (account: Account) => void
+  onSaveTransfer: (transfer: Transfer) => void
+  onDeleteTransfer: (id: string) => void
 }
 
 type FormMode = { account: Account | null }
@@ -32,9 +37,12 @@ type FormMode = { account: Account | null }
 export default function Accounts({
   accounts,
   expenses,
+  transfers,
   defaultCurrency,
   onAdd,
   onUpdate,
+  onSaveTransfer,
+  onDeleteTransfer,
 }: Props) {
   const [formMode, setFormMode] = useState<FormMode | null>(null)
   const [name, setName] = useState('')
@@ -42,6 +50,8 @@ export default function Accounts({
   const [balance, setBalance] = useState('0')
   const [balanceCurrency, setBalanceCurrency] = useState(defaultCurrency)
   const [error, setError] = useState('')
+  const [transferSheet, setTransferSheet] = useState<Transfer | null | undefined>(undefined)
+  const [transferMonth, setTransferMonth] = useState(currentMonthKey)
   const month = currentMonthKey()
   const currency = getDefaultCurrency()
 
@@ -51,7 +61,11 @@ export default function Accounts({
       totals.set(account.id, { spent: 0, count: 0 })
     }
     for (const expense of expenses) {
-      if (!expense.date.startsWith(month) || expense.bucket === 'savings') {
+      if (
+        !expense.date.startsWith(month) ||
+        expense.kind === 'income' ||
+        expense.bucket === 'savings'
+      ) {
         continue
       }
       const current = totals.get(expense.accountId)
@@ -189,6 +203,47 @@ export default function Accounts({
         })}
       </section>
 
+      <div className="section-head transfers-head">
+        <h2>Transfers</h2>
+        <button
+          type="button"
+          className="btn primary account-new"
+          disabled={accounts.length < 2}
+          onClick={() => setTransferSheet(null)}
+        >
+          ⇄ Transfer
+        </button>
+      </div>
+      {accounts.length < 2 && (
+        <p className="hint transfer-hint">Add another account before transferring money.</p>
+      )}
+      <div className="transfer-month-nav">
+        <button type="button" className="month-btn" aria-label="Previous transfer month" onClick={() => setTransferMonth(addMonths(transferMonth, -1))}>‹</button>
+        <strong>{monthLabel(transferMonth)}</strong>
+        <button type="button" className="month-btn" aria-label="Next transfer month" onClick={() => setTransferMonth(addMonths(transferMonth, 1))}>›</button>
+      </div>
+      <section className="card transfers-list">
+        {transfers.filter((transfer) => transfer.date.startsWith(transferMonth)).length === 0 ? (
+          <div className="empty compact"><p>No transfers in {monthLabel(transferMonth)}.</p></div>
+        ) : transfers
+          .filter((transfer) => transfer.date.startsWith(transferMonth))
+          .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+          .map((transfer) => {
+            const from = accounts.find((account) => account.id === transfer.fromAccountId)?.name ?? 'Account'
+            const to = accounts.find((account) => account.id === transfer.toAccountId)?.name ?? 'Account'
+            return (
+              <button type="button" className="transfer-row" key={transfer.id} onClick={() => setTransferSheet(transfer)}>
+                <span className="transfer-icon" aria-hidden="true">⇄</span>
+                <span className="expense-text">
+                  <span className="expense-title">{from} → {to}</span>
+                  <span className="expense-sub">{transfer.note ? `${transfer.note} · ` : ''}{formatDay(transfer.date)}</span>
+                </span>
+                <span className="expense-amount">{formatMoney(transfer.amountPaise, transfer.currency)}</span>
+              </button>
+            )
+          })}
+      </section>
+
       <p className="footnote">
         Pick an account whenever you add or edit an expense. Cash, savings,
         bank accounts and credit cards stay organized separately.
@@ -294,6 +349,23 @@ export default function Accounts({
           </form>
         </div>
       )}
+      {transferSheet !== undefined && (
+        <TransferSheet
+          transfer={transferSheet}
+          accounts={accounts}
+          defaultCurrency={defaultCurrency}
+          onClose={() => setTransferSheet(undefined)}
+          onSave={(transfer) => {
+            onSaveTransfer(transfer)
+            setTransferSheet(undefined)
+          }}
+          onDelete={(id) => {
+            onDeleteTransfer(id)
+            setTransferSheet(undefined)
+          }}
+        />
+      )}
+
     </div>
   )
 }

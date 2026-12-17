@@ -12,11 +12,10 @@ const RADIUS = 38
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
 /**
- * Donut chart of spending by subcategory for the given expenses.
- * Savings is money kept, not spending, so it stays out.
+ * Donut chart of expense allocation by subcategory for the given month.
  */
 export default function CategoryPie({ expenses }: { expenses: Priced[] }) {
-  const spend = expenses.filter((expense) => expense.bucket !== 'savings')
+  const spend = expenses.filter((expense) => expense.kind === 'expense')
   const total = spend.reduce((sum, expense) => sum + baseOf(expense), 0)
   if (total <= 0) return null
 
@@ -89,7 +88,7 @@ export default function CategoryPie({ expenses }: { expenses: Priced[] }) {
           </svg>
           <span className="pie-center">
             <span className="pie-total">{formatMoney(total)}</span>
-            <span className="pie-caption">spent</span>
+            <span className="pie-caption">allocated</span>
           </span>
         </div>
         <ul className="pie-legend">

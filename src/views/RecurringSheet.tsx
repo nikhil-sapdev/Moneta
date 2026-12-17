@@ -13,6 +13,7 @@ import {
   type BucketId,
   type CategoryId,
   type RecurringPayment,
+  type TransactionKind,
 } from '../types'
 
 type Props = {
@@ -32,6 +33,7 @@ export default function RecurringSheet({
   onSave,
   onDelete,
 }: Props) {
+  const [kind, setKind] = useState<TransactionKind>(payment?.kind ?? 'expense')
   const [name, setName] = useState(payment?.name ?? '')
   const [amount, setAmount] = useState(
     payment ? toInputAmount(payment.amountPaise, payment.currency) : '',
@@ -80,6 +82,7 @@ export default function RecurringSheet({
     }
     onSave({
       id: payment?.id ?? crypto.randomUUID(),
+      kind,
       name: trimmed,
       amountPaise: minor,
       currency,
@@ -106,15 +109,29 @@ export default function RecurringSheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={payment ? 'Edit recurring payment' : 'New recurring payment'}
+        aria-label={payment ? `Edit recurring ${payment.kind}` : `New recurring ${kind}`}
         onClick={(event) => event.stopPropagation()}
         onSubmit={submit}
       >
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
-          <h2>{payment ? 'Edit recurring payment' : 'New recurring payment'}</h2>
+          <h2>{payment ? `Edit recurring ${kind}` : `New recurring ${kind}`}</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
             ✕
+          </button>
+        </div>
+
+        <div className="transaction-switch" role="group" aria-label="Record type">
+          <button type="button" aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>
+            Expense
+          </button>
+          <button type="button" aria-pressed={kind === 'income'} onClick={() => {
+            setKind('income')
+            if (!['salary', 'freelance', 'investment', 'refund', 'gift-income'].includes(category)) {
+              setCategory('salary')
+            }
+          }}>
+            Income
           </button>
         </div>
 
@@ -168,14 +185,19 @@ export default function RecurringSheet({
           ))}
         </div>
 
-        <span className="field-label" id="recurring-bucket-label">Sub category</span>
-        <div className="chips three" role="group" aria-labelledby="recurring-bucket-label">
-          {BUCKETS.map((item) => (
-            <button key={item.id} type="button" className="chip" aria-pressed={bucket === item.id} onClick={() => setBucket(item.id)}>
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {kind === 'expense' && (
+          <>
+            <span className="field-label" id="recurring-bucket-label">Sub category</span>
+            <div className="chips three" role="group" aria-labelledby="recurring-bucket-label">
+              {BUCKETS.map((item) => (
+                <button key={item.id} type="button" className="chip" aria-pressed={bucket === item.id} onClick={() => setBucket(item.id)}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+          </>
+        )}
 
         <div className="field-row recurring-fields">
           <div>
@@ -191,7 +213,7 @@ export default function RecurringSheet({
         {error && <p className="form-error">{error}</p>}
         <div className="sheet-actions">
           {payment && <button type="button" className="btn danger" onClick={remove}>Delete</button>}
-          <button type="submit" className="btn primary">{payment ? 'Save changes' : 'Add recurring payment'}</button>
+          <button type="submit" className="btn primary">{payment ? 'Save changes' : kind === 'income' ? 'Add recurring income' : 'Add recurring expense'}</button>
         </div>
       </form>
     </div>

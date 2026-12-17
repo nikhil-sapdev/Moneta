@@ -21,7 +21,7 @@ export default function ExpenseRow({ expense, showDate, onClick }: Props) {
   return (
     <button
       type="button"
-      className="expense"
+      className={`expense${expense.kind === 'income' ? ' income' : ''}`}
       onClick={() => onClick(expense)}
       aria-label={`${title}, ${formatMoney(expense.amountPaise, expense.currency)}. Edit.`}
     >
@@ -36,7 +36,10 @@ export default function ExpenseRow({ expense, showDate, onClick }: Props) {
         <span className="expense-title">{title}</span>
         <span className="expense-sub">{sub}</span>
       </span>
-      <span className="expense-amount">{formatMoney(expense.amountPaise, expense.currency)}</span>
+      <span className="expense-amount">
+        {expense.kind === 'income' ? '+' : ''}
+        {formatMoney(expense.amountPaise, expense.currency)}
+      </span>
     </button>
   )
 }

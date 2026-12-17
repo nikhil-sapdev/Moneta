@@ -86,6 +86,7 @@ export function recurringExpenses(
       if (!date || date > today) continue
       expenses.push({
         id: `recurring:${payment.id}:${date}`,
+        kind: payment.kind,
         amountPaise: payment.amountPaise,
         currency: payment.currency,
         accountId: payment.accountId,

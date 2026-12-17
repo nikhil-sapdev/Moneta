@@ -21,7 +21,7 @@ type Props = {
 }
 
 function occurrenceLabel(date: string, today: string): string {
-  if (date < today) return 'Past payment'
+  if (date < today) return 'Past record'
   if (date === today) return 'Due today'
   return 'Upcoming'
 }
@@ -112,7 +112,7 @@ export default function RecurringView({
       <div className="section-head recurring-heading">
         <div>
           <h2>Recurring payments</h2>
-          <span className="section-copy">Monthly commitments and payoff dates</span>
+          <span className="section-copy">Monthly expenses, income and payoff dates</span>
         </div>
         <button type="button" className="btn primary account-new" onClick={() => setEditing(null)}>
           + Add
@@ -121,9 +121,9 @@ export default function RecurringView({
 
       {payments.length === 0 ? (
         <section className="card empty">
-          <p>Add rent, a subscription, a loan or another monthly payment.</p>
+          <p>Add rent, salary, a subscription, a loan or another monthly record.</p>
           <button type="button" className="btn primary" onClick={() => setEditing(null)}>
-            Add recurring payment
+            Add recurring record
           </button>
         </section>
       ) : (
