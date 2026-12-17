@@ -6,10 +6,8 @@
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <g fill="#fff">
-    <rect x="176" y="148" width="160" height="22" rx="4"/>
-    <rect x="176" y="196" width="160" height="22" rx="4"/>
-    <rect x="224" y="148" width="23" height="128" rx="4"/>
-    <path d="M236 276 318 372h-38l-82-96z"/>
+  <g fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="256" cy="258" r="139"/>
+    <polyline points="200,321 200,195 256,270 312,195 312,321"/>
   </g>
 </svg>
