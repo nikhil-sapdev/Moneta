@@ -5,6 +5,18 @@ can install it on your phone or computer and it keeps working offline.
 
 Live app: <https://nikhil-sapdev.github.io/kharcha/>
 
+## Screenshots
+
+The screenshots use made-up sample data.
+
+| Home | Where it went | Add an expense |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" width="250" alt="Home with the monthly budget and Need/Want/Savings limits"> | <img src="docs/screenshots/home-recent.png" width="250" alt="Spending by category and recent expenses"> | <img src="docs/screenshots/add-expense.png" width="250" alt="New expense sheet"> |
+
+| History | Categories | Cloud sync and backup |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/history.png" width="250" alt="Spending by month and a subcategory chart"> | <img src="docs/screenshots/settings-categories.png" width="250" alt="Settings with custom categories"> | <img src="docs/screenshots/settings-data.png" width="250" alt="Settings with cloud sync and backup"> |
+
 ## Features
 
 - **Quick expense entry**: add an amount, category, date and note, and edit or
