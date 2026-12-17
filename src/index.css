@@ -640,9 +640,37 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-.account-add-btn {
-  width: 100%;
-  margin-top: 14px;
+ .account-new {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.account-edit {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.account-modal {
+  width: min(420px, calc(100vw - 36px));
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.24);
+}
+
+.account-form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.account-form-actions .btn {
+  flex: 1;
 }
 
 /* ---------- Empty state ---------- */
@@ -746,7 +774,7 @@ p {
  .fab {
   position: fixed;
   right: max(18px, calc((100vw - 480px) / 2 + 18px));
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(92px + env(safe-area-inset-bottom));
   z-index: 21;
   width: 56px;
   height: 56px;

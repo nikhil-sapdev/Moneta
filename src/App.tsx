@@ -216,6 +216,14 @@ export default function App() {
               accounts: [...current.accounts, account],
             }))
           }
+          onUpdate={(account) =>
+            setState((current) => ({
+              ...current,
+              accounts: current.accounts.map((item) =>
+                item.id === account.id ? account : item,
+              ),
+            }))
+          }
         />
       )}
 
