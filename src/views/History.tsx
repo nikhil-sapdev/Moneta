@@ -41,7 +41,7 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
     <div className="view">
       <header className="topbar">
         <div className="brand-row">
-          <p className="eyebrow">Kharcha</p>
+          <p className="eyebrow">Moneta</p>
           <span className="app-version">v{APP_VERSION}</span>
         </div>
         <h1>History</h1>

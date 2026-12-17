@@ -1,6 +1,6 @@
-# Kharcha
+# Moneta
 
-Kharcha is a small multi-currency expense tracker. It is a PWA, so you can
+Moneta is a small multi-currency expense tracker. It is a PWA, so you can
 install it on your phone or computer and it keeps working offline.
 
 Live app: <https://nikhil-sapdev.github.io/kharcha/>

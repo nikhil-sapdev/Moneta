@@ -247,7 +247,7 @@ export default function SettingsView({
       const text = await file.text()
       const next = normalizeState(JSON.parse(text))
       if (!next) {
-        setImportMessage('This file is not a Kharcha backup.')
+        setImportMessage('This file is not a Moneta backup.')
         return
       }
       const label = countLabel(next.expenses.length, 'expense')
@@ -285,7 +285,7 @@ export default function SettingsView({
     <div className="view">
       <header className="topbar">
         <div className="brand-row">
-          <p className="eyebrow">Kharcha</p>
+          <p className="eyebrow">Moneta</p>
           <span className="app-version">v{APP_VERSION}</span>
         </div>
         <h1>Settings</h1>
@@ -528,7 +528,7 @@ export default function SettingsView({
           <div className="row">
             <div>
               <p className="row-title">Installed</p>
-              <p className="row-sub">Kharcha runs as an app on this device.</p>
+              <p className="row-sub">Moneta runs as an app on this device.</p>
             </div>
             <span className="pill">Ready</span>
           </div>
@@ -641,7 +641,7 @@ export default function SettingsView({
           <div>
             <p className="row-title">Import backup</p>
             <p className="row-sub">
-              {importMessage || 'Restore from a Kharcha JSON file.'}
+              {importMessage || 'Restore from a Moneta JSON file.'}
             </p>
           </div>
           <button type="button" className="btn" onClick={pickFile}>
@@ -667,7 +667,7 @@ export default function SettingsView({
       </section>
 
       <p className="footnote">
-        Kharcha keeps everything in this browser. Clearing browser data or
+        Moneta keeps everything in this browser. Clearing browser data or
         uninstalling the app removes your expenses unless cloud sync is on.
         Export a backup to keep them safe.
       </p>

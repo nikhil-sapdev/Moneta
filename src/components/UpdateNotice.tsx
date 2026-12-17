@@ -25,7 +25,7 @@ export default function UpdateNotice({ version, onClose }: Props) {
         onClick={(event) => event.stopPropagation()}
       >
         <span className="notice-badge">New version</span>
-        <h2 id="notice-title">Kharcha is now v{version}</h2>
+        <h2 id="notice-title">Moneta is now v{version}</h2>
         <p>
           A new version was deployed and is now on this device. Your expenses
           are safe.

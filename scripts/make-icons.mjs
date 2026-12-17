@@ -28,12 +28,23 @@ function inRoundRect(x, y, left, top, w, h, r) {
   return Math.hypot(x - cx, y - cy) <= r
 }
 
-/** The rupee mark, in 512-unit space. */
+/** A coin with an M inside, in 512-unit space. */
 function inGlyph(x, y) {
-  if (x >= 176 && x <= 336 && y >= 148 && y <= 170) return true
-  if (x >= 176 && x <= 336 && y >= 196 && y <= 218) return true
-  if (x >= 224 && x <= 247 && y >= 148 && y <= 276) return true
-  return segDistance(x, y, 236, 276, 318, 372) <= 11
+  const ring = Math.hypot(x - 256, y - 258)
+  if (ring >= 128 && ring <= 150) return true
+  const m = [
+    [200, 321],
+    [200, 195],
+    [256, 270],
+    [312, 195],
+    [312, 321],
+  ]
+  for (let i = 0; i < m.length - 1; i++) {
+    if (segDistance(x, y, m[i][0], m[i][1], m[i + 1][0], m[i + 1][1]) <= 11) {
+      return true
+    }
+  }
+  return false
 }
 
 function render(size, maskable) {

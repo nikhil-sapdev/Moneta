@@ -85,7 +85,7 @@ export default function Home({
     <div className="view">
       <header className="topbar">
         <div className="brand-row">
-          <p className="eyebrow">Kharcha</p>
+          <p className="eyebrow">Moneta</p>
           <span className="app-version">v{APP_VERSION}</span>
         </div>
         <div className="month-nav">

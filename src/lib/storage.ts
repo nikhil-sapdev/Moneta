@@ -175,7 +175,7 @@ export function saveState(state: AppState): void {
 
 export function exportState(state: AppState): void {
   const payload = {
-    app: 'kharcha',
+    app: 'moneta',
     exportedAt: new Date().toISOString(),
     defaultCurrency: state.defaultCurrency,
     monthlyBudgetPaise: state.monthlyBudgetPaise,
@@ -189,7 +189,7 @@ export function exportState(state: AppState): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `kharcha-backup-${new Date().toISOString().slice(0, 10)}.json`
+  link.download = `moneta-backup-${new Date().toISOString().slice(0, 10)}.json`
   document.body.appendChild(link)
   link.click()
   link.remove()

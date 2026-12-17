@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Kharcha — Expense Tracker',
-        short_name: 'Kharcha',
+        name: 'Moneta — Expense Tracker',
+        short_name: 'Moneta',
         description: 'Track daily expenses in any currency. Works offline.',
         theme_color: '#0e7a4f',
         background_color: '#f4f2ec',
