@@ -1,8 +1,11 @@
 import {
   BUCKETS,
   CATEGORIES,
+  DEFAULT_ACCOUNTS,
   DEFAULT_STATE,
   type AppState,
+  type Account,
+  type AccountType,
   type BucketId,
   type BucketLimits,
   type Category,
@@ -23,6 +26,29 @@ const STORAGE_KEY = 'kharcha:v1'
 const BUCKET_IDS = new Set<string>(BUCKETS.map((b) => b.id))
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const COLOR_RE = /^#[0-9a-f]{6}$/i
+const ACCOUNT_TYPES = new Set<string>([
+  'cash',
+  'checking',
+  'savings',
+  'credit',
+  'other',
+])
+
+function cleanAccounts(value: unknown): Account[] {
+  const accounts: Account[] = []
+  const seen = new Set<string>()
+  for (const raw of Array.isArray(value) ? value : []) {
+    if (typeof raw !== 'object' || raw === null) continue
+    const item = raw as Record<string, unknown>
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : ''
+    const type = String(item.type)
+    if (!id || !name || seen.has(id) || !ACCOUNT_TYPES.has(type)) continue
+    seen.add(id)
+    accounts.push({ id, name, type: type as AccountType })
+  }
+  return accounts.length > 0 ? accounts : [...DEFAULT_ACCOUNTS]
+}
 
 function cleanCategory(value: unknown): Category | null {
   if (typeof value !== 'object' || value === null) return null
@@ -65,6 +91,8 @@ function cleanExpense(
   categoryIds: Set<string>,
   fallbackId: CategoryId,
   fallbackCurrency: string,
+  accountIds: Set<string>,
+  fallbackAccountId: string,
 ): Expense | null {
   if (typeof value !== 'object' || value === null) return null
   const item = value as Record<string, unknown>
@@ -85,6 +113,9 @@ function cleanExpense(
         : crypto.randomUUID(),
     amountPaise: Math.round(amount),
     currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
+    accountId: accountIds.has(String(item.accountId))
+      ? String(item.accountId)
+      : fallbackAccountId,
     category,
     bucket,
     date,
@@ -105,7 +136,19 @@ export function parseExpense(value: unknown): Expense | null {
     typeof value === 'object' && value !== null
       ? String((value as Record<string, unknown>).category)
       : ''
-  return cleanExpense(value, new Set([category]), category, LEGACY_CURRENCY)
+  const accountId =
+    typeof value === 'object' && value !== null &&
+    typeof (value as Record<string, unknown>).accountId === 'string'
+      ? String((value as Record<string, unknown>).accountId)
+      : 'cash'
+  return cleanExpense(
+    value,
+    new Set([category]),
+    category,
+    LEGACY_CURRENCY,
+    new Set([accountId]),
+    accountId,
+  )
 }
 
 /** Check imported or stored data. Returns null when it is not usable. */
@@ -116,13 +159,22 @@ export function normalizeState(value: unknown): AppState | null {
   const categories = cleanCategories(data.categories)
   const categoryIds = new Set<string>(categories.map((c) => c.id))
   const fallbackId = categories[0].id
+  const accounts = cleanAccounts(data.accounts)
+  const accountIds = new Set(accounts.map((account) => account.id))
   // Data saved before multi-currency support was all in rupees.
   const defaultCurrency = isCurrency(data.defaultCurrency)
     ? data.defaultCurrency
     : LEGACY_CURRENCY
   const defaults = defaultBudgetsFor(defaultCurrency)
   const expenses = data.expenses
-    .map((e) => cleanExpense(e, categoryIds, fallbackId, defaultCurrency))
+    .map((e) => cleanExpense(
+      e,
+      categoryIds,
+      fallbackId,
+      defaultCurrency,
+      accountIds,
+      accounts[0].id,
+    ))
     .filter((e): e is Expense => e !== null)
   const budget = Number(data.monthlyBudgetPaise)
   const rawLimits =
@@ -140,6 +192,7 @@ export function normalizeState(value: unknown): AppState | null {
     version: 1,
     expenses,
     categories,
+    accounts,
     defaultCurrency,
     bucketLimits,
     monthlyBudgetPaise:
@@ -181,6 +234,7 @@ export function exportState(state: AppState): void {
     monthlyBudgetPaise: state.monthlyBudgetPaise,
     bucketLimits: state.bucketLimits,
     categories: state.categories,
+    accounts: state.accounts,
     expenses: state.expenses,
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], {

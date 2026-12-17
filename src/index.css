@@ -587,6 +587,64 @@ p {
   flex: none;
 }
 
+.accounts-list {
+  overflow: hidden;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-row:last-child {
+  border-bottom: 0;
+}
+
+.account-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  font-size: 21px;
+}
+
+.account-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.account-name,
+.account-type {
+  display: block;
+}
+
+.account-name {
+  font-weight: 650;
+}
+
+.account-type {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-total {
+  flex: none;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-add-btn {
+  width: 100%;
+  margin-top: 14px;
+}
+
 /* ---------- Empty state ---------- */
 
 .empty {
@@ -685,23 +743,31 @@ p {
   margin: 10px 0;
 }
 
-.nav-add-icon {
-  width: 42px;
-  height: 42px;
+ .fab {
+  position: fixed;
+  right: max(18px, calc((100vw - 480px) / 2 + 18px));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 21;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
+  border: 0;
+  border-radius: 18px;
   background: var(--accent);
   color: #fff;
-  font-size: 25px;
-  font-weight: 400;
-  line-height: 1;
-  padding-bottom: 3px;
-  box-shadow: 0 6px 14px rgba(14, 122, 79, 0.3);
+  box-shadow: 0 8px 22px rgba(14, 122, 79, 0.35);
 }
 
-.nav-add:active .nav-add-icon {
+.fab span {
+  font-size: 31px;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.fab:active {
   background: var(--accent-ink);
+  transform: scale(0.96);
 }
 
 /* ---------- Sheet ---------- */

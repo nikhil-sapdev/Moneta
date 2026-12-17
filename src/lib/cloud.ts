@@ -131,6 +131,7 @@ function toSettings(data: Record<string, unknown>): Settings | null {
         monthlyBudgetPaise: state.monthlyBudgetPaise,
         bucketLimits: state.bucketLimits,
         categories: state.categories,
+        accounts: state.accounts,
       }
     : null
 }
@@ -141,6 +142,7 @@ function expenseFields(expense: Expense) {
     id: expense.id,
     amountPaise: expense.amountPaise,
     currency: expense.currency,
+    accountId: expense.accountId,
     category: expense.category,
     bucket: expense.bucket,
     date: expense.date,

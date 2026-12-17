@@ -19,6 +19,8 @@ The screenshots use made-up sample data.
 
 ## Features
 
+- **Accounts**: add cash, current and savings accounts, or credit cards, then
+  choose where each expense belongs.
 - **Multi-currency**: pick a default currency in Settings, and change the
   currency on any expense. New expenses start in your default currency.
   Totals, charts, your budget and limits are shown in the default currency,

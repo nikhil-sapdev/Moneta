@@ -8,12 +8,13 @@ import { useCloudSync } from './lib/useCloudSync'
 import { markVersionSeen, pendingVersion } from './lib/update'
 import { type AppState, type Category, type Expense } from './types'
 import UpdateNotice from './components/UpdateNotice'
+import Accounts from './views/Accounts'
 import ExpenseSheet from './views/ExpenseSheet'
 import History from './views/History'
 import Home from './views/Home'
 import SettingsView from './views/SettingsView'
 
-type Tab = 'home' | 'history' | 'settings'
+type Tab = 'home' | 'history' | 'accounts' | 'settings'
 
 function HomeIcon() {
   return (
@@ -36,6 +37,20 @@ function HistoryIcon() {
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function AccountIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 9.2h17M5 9.2v9.3m4.7-9.3v9.3m4.6-9.3v9.3M19 9.2v9.3M3 20h18M12 3l9 5H3l9-5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   )
@@ -191,6 +206,19 @@ export default function App() {
         />
       )}
 
+      {tab === 'accounts' && (
+        <Accounts
+          accounts={state.accounts}
+          expenses={priced}
+          onAdd={(account) =>
+            setState((current) => ({
+              ...current,
+              accounts: [...current.accounts, account],
+            }))
+          }
+        />
+      )}
+
       {tab === 'settings' && (
         <SettingsView
           state={state}
@@ -234,16 +262,15 @@ export default function App() {
           <HistoryIcon />
           History
         </button>
+
         <button
           type="button"
-          className="nav-add"
-          aria-label="Add expense"
-          onClick={() => setSheet({ expense: null })}
+          className={tab === 'accounts' ? 'active' : ''}
+          aria-current={tab === 'accounts' ? 'page' : undefined}
+          onClick={() => setTab('accounts')}
         >
-          <span className="nav-add-icon" aria-hidden="true">
-            +
-          </span>
-          Add
+          <AccountIcon />
+          Accounts
         </button>
         <button
           type="button"
@@ -256,6 +283,15 @@ export default function App() {
         </button>
       </nav>
 
+      <button
+        type="button"
+        className="fab"
+        aria-label="Add expense"
+        onClick={() => setSheet({ expense: null })}
+      >
+        <span aria-hidden="true">+</span>
+      </button>
+
       {updateVersion && (
         <UpdateNotice
           version={updateVersion}
@@ -267,6 +303,7 @@ export default function App() {
         <ExpenseSheet
           expense={sheet.expense}
           defaultCurrency={state.defaultCurrency}
+          accounts={state.accounts}
           onClose={() => setSheet(null)}
           onSave={saveExpense}
           onDelete={deleteExpense}

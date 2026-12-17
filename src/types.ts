@@ -18,6 +18,30 @@ export const CATEGORIES: Category[] = [
   { id: 'other', label: 'Other', emoji: '📦', color: '#7a7f74' },
 ]
 
+export type AccountType = 'cash' | 'checking' | 'savings' | 'credit' | 'other'
+
+export type Account = {
+  id: string
+  name: string
+  type: AccountType
+}
+
+export const ACCOUNT_TYPES: { id: AccountType; label: string; icon: string }[] = [
+  { id: 'cash', label: 'Cash & wallet', icon: '💵' },
+  { id: 'checking', label: 'Current account', icon: '🏦' },
+  { id: 'savings', label: 'Savings account', icon: '🐖' },
+  { id: 'credit', label: 'Credit card', icon: '💳' },
+  { id: 'other', label: 'Other account', icon: '🧾' },
+]
+
+export const DEFAULT_ACCOUNTS: Account[] = [
+  { id: 'cash', name: 'Cash & wallet', type: 'cash' },
+]
+
+export function accountTypeOf(id: AccountType) {
+  return ACCOUNT_TYPES.find((item) => item.id === id) ?? ACCOUNT_TYPES[4]
+}
+
 export type BucketId = 'need' | 'want' | 'savings'
 
 export type Bucket = { id: BucketId; label: string; color: string }
@@ -46,6 +70,7 @@ export type Expense = {
   amountPaise: number
   /** ISO 4217 code, for example "INR" or "USD". */
   currency: string
+  accountId: string
   category: CategoryId
   bucket: BucketId
   /** YYYY-MM-DD */
@@ -61,6 +86,8 @@ export type AppState = {
   expenses: Expense[]
   /** Default categories plus the ones the user added. */
   categories: Category[]
+  /** Places expenses belong to, such as a bank account or credit card. */
+  accounts: Account[]
   /** Currency for new expenses. Budget and limits are in this currency. */
   defaultCurrency: string
   monthlyBudgetPaise: number
@@ -73,6 +100,7 @@ export const DEFAULT_STATE: AppState = {
   version: 1,
   expenses: [],
   categories: CATEGORIES,
+  accounts: DEFAULT_ACCOUNTS,
   defaultCurrency: 'INR',
   monthlyBudgetPaise: DEFAULT_BUDGET_PAISE,
   bucketLimits: DEFAULT_BUCKET_LIMITS,

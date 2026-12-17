@@ -1,5 +1,5 @@
 import { normalizeState } from './storage'
-import type { AppState, BucketLimits, Category, Expense } from '../types'
+import type { Account, AppState, BucketLimits, Category, Expense } from '../types'
 
 /** The app settings that sync as one unit. */
 export type Settings = {
@@ -7,6 +7,7 @@ export type Settings = {
   monthlyBudgetPaise: number
   bucketLimits: BucketLimits
   categories: Category[]
+  accounts: Account[]
 }
 
 /** An expense or a deletion marker, as stored in the cloud. */
@@ -56,6 +57,7 @@ export function pickSettings(state: AppState): Settings {
     monthlyBudgetPaise: state.monthlyBudgetPaise,
     bucketLimits: state.bucketLimits,
     categories: state.categories,
+    accounts: state.accounts,
   }
 }
 
@@ -153,8 +155,16 @@ export function planSync(input: {
       const extra = local.categories.filter(
         (c) => used.has(c.id) && !known.has(c.id),
       )
-      if (extra.length > 0) {
-        merged = { ...merged, categories: [...merged.categories, ...extra] }
+      const knownAccounts = new Set(merged.accounts.map((account) => account.id))
+      const extraAccounts = local.accounts.filter(
+        (account) => !knownAccounts.has(account.id),
+      )
+      if (extra.length > 0 || extraAccounts.length > 0) {
+        merged = {
+          ...merged,
+          categories: [...merged.categories, ...extra],
+          accounts: [...merged.accounts, ...extraAccounts],
+        }
         pushSettings = merged
       }
     }

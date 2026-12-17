@@ -8,11 +8,12 @@ import {
 } from '../lib/currency'
 import { todayISO } from '../lib/format'
 import { categoryList } from '../lib/categories'
-import { BUCKETS, type BucketId, type CategoryId, type Expense } from '../types'
+import { BUCKETS, type Account, type BucketId, type CategoryId, type Expense } from '../types'
 
 type Props = {
   expense: Expense | null
   defaultCurrency: string
+  accounts: Account[]
   onClose: () => void
   onSave: (expense: Expense) => void
   onDelete: (id: string) => void
@@ -21,6 +22,7 @@ type Props = {
 export default function ExpenseSheet({
   expense,
   defaultCurrency,
+  accounts,
   onClose,
   onSave,
   onDelete,
@@ -28,6 +30,7 @@ export default function ExpenseSheet({
   const [currency, setCurrency] = useState(
     expense?.currency ?? defaultCurrency,
   )
+  const [accountId, setAccountId] = useState(expense?.accountId ?? accounts[0].id)
   const [amount, setAmount] = useState(
     expense ? toInputAmount(expense.amountPaise, expense.currency) : '',
   )
@@ -62,6 +65,7 @@ export default function ExpenseSheet({
       id: expense?.id ?? crypto.randomUUID(),
       amountPaise: minor,
       currency,
+      accountId,
       category,
       bucket,
       date,
@@ -128,6 +132,22 @@ export default function ExpenseSheet({
           onChange={(event) => setCurrency(event.target.value)}
         >
           <CurrencyOptions />
+        </select>
+
+        <label className="field-label" htmlFor="account">
+          Account
+        </label>
+        <select
+          id="account"
+          className="input"
+          value={accountId}
+          onChange={(event) => setAccountId(event.target.value)}
+        >
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
         </select>
 
         <span className="field-label" id="category-label">
