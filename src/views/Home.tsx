@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
+import CurrencyNote from '../components/CurrencyNote'
 import ExpenseRow from '../components/ExpenseRow'
+import { baseOf, formatMoney, type Priced } from '../lib/currency'
 import { APP_VERSION } from '../lib/version'
 import {
   addMonths,
   countLabel,
   currentMonthKey,
-  formatINR,
   monthLabel,
 } from '../lib/format'
 import { categoryOf } from '../lib/categories'
@@ -18,7 +19,7 @@ import {
 } from '../types'
 
 type Props = {
-  expenses: Expense[]
+  expenses: Priced[]
   month: string
   budgetPaise: number
   bucketLimits: BucketLimits
@@ -48,9 +49,9 @@ export default function Home({
   const spendExpenses = monthExpenses.filter((e) => e.bucket !== 'savings')
   const saved = monthExpenses
     .filter((e) => e.bucket === 'savings')
-    .reduce((sum, e) => sum + e.amountPaise, 0)
+    .reduce((sum, e) => sum + baseOf(e), 0)
 
-  const spent = spendExpenses.reduce((sum, e) => sum + e.amountPaise, 0)
+  const spent = spendExpenses.reduce((sum, e) => sum + baseOf(e), 0)
   const left = budgetPaise - spent
   const progress =
     budgetPaise > 0 ? Math.min(100, Math.round((spent / budgetPaise) * 100)) : 0
@@ -64,7 +65,7 @@ export default function Home({
   const byCategory = useMemo(() => {
     const totals = new Map<string, number>()
     for (const e of spendExpenses) {
-      totals.set(e.category, (totals.get(e.category) ?? 0) + e.amountPaise)
+      totals.set(e.category, (totals.get(e.category) ?? 0) + baseOf(e))
     }
     return [...totals.entries()]
       .map(([id, total]) => ({ category: categoryOf(id), total }))
@@ -73,7 +74,7 @@ export default function Home({
 
   const bucketSpent = useMemo(() => {
     const totals: Record<BucketId, number> = { need: 0, want: 0, savings: 0 }
-    for (const e of monthExpenses) totals[e.bucket] += e.amountPaise
+    for (const e of monthExpenses) totals[e.bucket] += baseOf(e)
     return totals
   }, [monthExpenses])
 
@@ -111,7 +112,7 @@ export default function Home({
 
       <section className="budget-card">
         <p className="budget-label">Spent this month</p>
-        <p className="budget-amount">{formatINR(spent)}</p>
+        <p className="budget-amount">{formatMoney(spent)}</p>
         <div
           className="progress"
           role="progressbar"
@@ -123,18 +124,20 @@ export default function Home({
           <span style={{ width: `${progress}%` }} />
         </div>
         <div className="budget-meta">
-          <span>Budget {formatINR(budgetPaise)}</span>
+          <span>Budget {formatMoney(budgetPaise)}</span>
           <span className={left < 0 ? 'over' : undefined}>
             {left >= 0
-              ? `${formatINR(left)} left`
-              : `${formatINR(-left)} over`}
+              ? `${formatMoney(left)} left`
+              : `${formatMoney(-left)} over`}
           </span>
         </div>
       </section>
 
+      <CurrencyNote expenses={monthExpenses} />
+
       <div className="section-head">
         <h2>Savings</h2>
-        <span>Limit {formatINR(savingsLimit)}</span>
+        <span>Limit {formatMoney(savingsLimit)}</span>
       </div>
       <section className="card pad saved-card">
         <div className="bucket-head">
@@ -146,7 +149,7 @@ export default function Home({
             />
             Saved this month
           </span>
-          <span className="bucket-amount">{formatINR(saved)}</span>
+          <span className="bucket-amount">{formatMoney(saved)}</span>
         </div>
         <span className="bucket-bar">
           <span style={{ width: `${savedPct}%`, background: savingsColor }} />
@@ -155,7 +158,7 @@ export default function Home({
           {savingsLimit === 0
             ? 'Set a Savings limit in Settings'
             : toGo > 0
-              ? `${formatINR(toGo)} to go`
+              ? `${formatMoney(toGo)} to go`
               : 'Limit met'}
         </span>
       </section>
@@ -183,8 +186,8 @@ export default function Home({
                   {bucket.label}
                 </span>
                 <span className={`bucket-amount${over ? ' over' : ''}`}>
-                  {formatINR(spentHere)}{' '}
-                  <span className="bucket-limit">of {formatINR(limit)}</span>
+                  {formatMoney(spentHere)}{' '}
+                  <span className="bucket-limit">of {formatMoney(limit)}</span>
                 </span>
               </div>
               <span className="bucket-bar">
@@ -197,7 +200,7 @@ export default function Home({
               </span>
               {over && (
                 <span className="bucket-over">
-                  {formatINR(spentHere - limit)} over limit
+                  {formatMoney(spentHere - limit)} over limit
                 </span>
               )}
             </div>
@@ -227,7 +230,7 @@ export default function Home({
                       <span aria-hidden="true">{category.emoji}</span>
                       {category.label}
                     </span>
-                    <span className="cat-total">{formatINR(total)}</span>
+                    <span className="cat-total">{formatMoney(total)}</span>
                     <span className="cat-bar">
                       <span
                         style={{

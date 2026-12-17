@@ -1,8 +1,8 @@
-import { addMonths, currentMonthKey, formatINR } from '../lib/format'
-import type { Expense } from '../types'
+import { baseOf, formatMoney, type Priced } from '../lib/currency'
+import { addMonths, currentMonthKey } from '../lib/format'
 
 type Props = {
-  expenses: Expense[]
+  expenses: Priced[]
   months?: number
   onPickMonth: (month: string) => void
 }
@@ -24,7 +24,7 @@ export default function MonthChart({ expenses, months = 6, onPickMonth }: Props)
   for (const e of expenses) {
     if (e.bucket === 'savings') continue
     const key = e.date.slice(0, 7)
-    totals.set(key, (totals.get(key) ?? 0) + e.amountPaise)
+    totals.set(key, (totals.get(key) ?? 0) + baseOf(e))
   }
 
   const rows: Row[] = []
@@ -42,7 +42,7 @@ export default function MonthChart({ expenses, months = 6, onPickMonth }: Props)
       <p className="chart-note">
         {thisMonth === 0 && lastMonth === 0
           ? 'Add expenses to compare months.'
-          : `${formatINR(thisMonth)} this month · ${formatINR(lastMonth)} last month`}
+          : `${formatMoney(thisMonth)} this month · ${formatMoney(lastMonth)} last month`}
       </p>
       <div className="chart-rows">
         {rows.map((row) => {
@@ -53,7 +53,7 @@ export default function MonthChart({ expenses, months = 6, onPickMonth }: Props)
               type="button"
               className={`chart-row${isCurrent ? ' current' : ''}`}
               key={row.key}
-              aria-label={`Open ${row.label}, ${formatINR(row.total)} spent`}
+              aria-label={`Open ${row.label}, ${formatMoney(row.total)} spent`}
               onClick={() => onPickMonth(row.key)}
             >
               <span className="chart-month">
@@ -63,7 +63,7 @@ export default function MonthChart({ expenses, months = 6, onPickMonth }: Props)
               <span className="chart-track">
                 <span style={{ width: `${width}%` }} />
               </span>
-              <span className="chart-amount">{formatINR(row.total)}</span>
+              <span className="chart-amount">{formatMoney(row.total)}</span>
             </button>
           )
         })}

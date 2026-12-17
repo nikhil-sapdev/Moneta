@@ -1,7 +1,6 @@
 import {
   BUCKETS,
   CATEGORIES,
-  DEFAULT_BUCKET_LIMITS,
   DEFAULT_STATE,
   type AppState,
   type BucketId,
@@ -11,7 +10,13 @@ import {
   type Expense,
 } from '../types'
 import { MAX_CATEGORY_LABEL } from './categories'
-import { formatINR } from './format'
+import {
+  defaultBudgetsFor,
+  formatMoney,
+  guessCurrency,
+  isCurrency,
+  LEGACY_CURRENCY,
+} from './currency'
 
 const STORAGE_KEY = 'kharcha:v1'
 
@@ -59,6 +64,7 @@ function cleanExpense(
   value: unknown,
   categoryIds: Set<string>,
   fallbackId: CategoryId,
+  fallbackCurrency: string,
 ): Expense | null {
   if (typeof value !== 'object' || value === null) return null
   const item = value as Record<string, unknown>
@@ -78,6 +84,7 @@ function cleanExpense(
         ? item.id
         : crypto.randomUUID(),
     amountPaise: Math.round(amount),
+    currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
     category,
     bucket,
     date,
@@ -98,7 +105,7 @@ export function parseExpense(value: unknown): Expense | null {
     typeof value === 'object' && value !== null
       ? String((value as Record<string, unknown>).category)
       : ''
-  return cleanExpense(value, new Set([category]), category)
+  return cleanExpense(value, new Set([category]), category, LEGACY_CURRENCY)
 }
 
 /** Check imported or stored data. Returns null when it is not usable. */
@@ -109,15 +116,20 @@ export function normalizeState(value: unknown): AppState | null {
   const categories = cleanCategories(data.categories)
   const categoryIds = new Set<string>(categories.map((c) => c.id))
   const fallbackId = categories[0].id
+  // Data saved before multi-currency support was all in rupees.
+  const defaultCurrency = isCurrency(data.defaultCurrency)
+    ? data.defaultCurrency
+    : LEGACY_CURRENCY
+  const defaults = defaultBudgetsFor(defaultCurrency)
   const expenses = data.expenses
-    .map((e) => cleanExpense(e, categoryIds, fallbackId))
+    .map((e) => cleanExpense(e, categoryIds, fallbackId, defaultCurrency))
     .filter((e): e is Expense => e !== null)
   const budget = Number(data.monthlyBudgetPaise)
   const rawLimits =
     typeof data.bucketLimits === 'object' && data.bucketLimits !== null
       ? (data.bucketLimits as Record<string, unknown>)
       : {}
-  const bucketLimits = { ...DEFAULT_BUCKET_LIMITS } as BucketLimits
+  const bucketLimits = { ...defaults.bucketLimits } as BucketLimits
   for (const bucket of BUCKETS) {
     const value = Number(rawLimits[bucket.id])
     if (Number.isFinite(value) && value > 0) {
@@ -128,18 +140,25 @@ export function normalizeState(value: unknown): AppState | null {
     version: 1,
     expenses,
     categories,
+    defaultCurrency,
     bucketLimits,
     monthlyBudgetPaise:
       Number.isFinite(budget) && budget > 0
         ? Math.round(budget)
-        : DEFAULT_STATE.monthlyBudgetPaise,
+        : defaults.monthlyBudgetPaise,
   }
+}
+
+/** First run: pick a currency from the browser language and matching limits. */
+function newUserState(): AppState {
+  const defaultCurrency = guessCurrency()
+  return { ...DEFAULT_STATE, defaultCurrency, ...defaultBudgetsFor(defaultCurrency) }
 }
 
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_STATE
+    if (!raw) return newUserState()
     return normalizeState(JSON.parse(raw)) ?? DEFAULT_STATE
   } catch {
     return DEFAULT_STATE
@@ -158,6 +177,7 @@ export function exportState(state: AppState): void {
   const payload = {
     app: 'kharcha',
     exportedAt: new Date().toISOString(),
+    defaultCurrency: state.defaultCurrency,
     monthlyBudgetPaise: state.monthlyBudgetPaise,
     bucketLimits: state.bucketLimits,
     categories: state.categories,
@@ -182,6 +202,6 @@ export function budgetSummary(
 ): string {
   const left = budgetPaise - spentPaise
   return left >= 0
-    ? `${formatINR(left)} left`
-    : `${formatINR(-left)} over budget`
+    ? `${formatMoney(left)} left`
+    : `${formatMoney(-left)} over budget`
 }

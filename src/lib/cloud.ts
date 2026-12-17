@@ -127,6 +127,7 @@ function toSettings(data: Record<string, unknown>): Settings | null {
   const state = normalizeState({ ...data, expenses: [] })
   return state
     ? {
+        defaultCurrency: state.defaultCurrency,
         monthlyBudgetPaise: state.monthlyBudgetPaise,
         bucketLimits: state.bucketLimits,
         categories: state.categories,
@@ -139,6 +140,7 @@ function expenseFields(expense: Expense) {
     type: 'expense',
     id: expense.id,
     amountPaise: expense.amountPaise,
+    currency: expense.currency,
     category: expense.category,
     bucket: expense.bucket,
     date: expense.date,

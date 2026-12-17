@@ -1,5 +1,5 @@
-import { formatINR } from '../lib/format'
-import { bucketOf, type BucketId, type Expense } from '../types'
+import { baseOf, formatMoney, type Priced } from '../lib/currency'
+import { bucketOf, type BucketId } from '../types'
 
 type Slice = {
   id: string
@@ -15,16 +15,16 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
  * Donut chart of spending by subcategory for the given expenses.
  * Savings is money kept, not spending, so it stays out.
  */
-export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
+export default function CategoryPie({ expenses }: { expenses: Priced[] }) {
   const spend = expenses.filter((expense) => expense.bucket !== 'savings')
-  const total = spend.reduce((sum, expense) => sum + expense.amountPaise, 0)
+  const total = spend.reduce((sum, expense) => sum + baseOf(expense), 0)
   if (total <= 0) return null
 
   const totals = new Map<BucketId, number>()
   for (const expense of spend) {
     totals.set(
       expense.bucket,
-      (totals.get(expense.bucket) ?? 0) + expense.amountPaise,
+      (totals.get(expense.bucket) ?? 0) + baseOf(expense),
     )
   }
 
@@ -52,7 +52,7 @@ export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
   const label = slices
     .map(
       (slice) =>
-        `${slice.label} ${formatINR(slice.total)} ${Math.round((slice.total / total) * 100)}%`,
+        `${slice.label} ${formatMoney(slice.total)} ${Math.round((slice.total / total) * 100)}%`,
     )
     .join(', ')
 
@@ -88,7 +88,7 @@ export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
             ))}
           </svg>
           <span className="pie-center">
-            <span className="pie-total">{formatINR(total)}</span>
+            <span className="pie-total">{formatMoney(total)}</span>
             <span className="pie-caption">spent</span>
           </span>
         </div>
@@ -104,7 +104,7 @@ export default function CategoryPie({ expenses }: { expenses: Expense[] }) {
                 {slice.label}
               </span>
               <span className="pie-value">
-                {formatINR(slice.total)} ·{' '}
+                {formatMoney(slice.total)} ·{' '}
                 {Math.round((slice.total / total) * 100)}%
               </span>
             </li>

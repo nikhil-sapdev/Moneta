@@ -1,10 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { formatINR, parseRupees, todayISO } from '../lib/format'
+import CurrencyOptions from '../components/CurrencyOptions'
+import {
+  currencySymbol,
+  formatMoney,
+  parseAmount,
+  toInputAmount,
+} from '../lib/currency'
+import { todayISO } from '../lib/format'
 import { categoryList } from '../lib/categories'
 import { BUCKETS, type BucketId, type CategoryId, type Expense } from '../types'
 
 type Props = {
   expense: Expense | null
+  defaultCurrency: string
   onClose: () => void
   onSave: (expense: Expense) => void
   onDelete: (id: string) => void
@@ -12,12 +20,16 @@ type Props = {
 
 export default function ExpenseSheet({
   expense,
+  defaultCurrency,
   onClose,
   onSave,
   onDelete,
 }: Props) {
+  const [currency, setCurrency] = useState(
+    expense?.currency ?? defaultCurrency,
+  )
   const [amount, setAmount] = useState(
-    expense ? String(expense.amountPaise / 100) : '',
+    expense ? toInputAmount(expense.amountPaise, expense.currency) : '',
   )
   const [category, setCategory] = useState<CategoryId>(
     expense?.category ?? 'food',
@@ -37,8 +49,8 @@ export default function ExpenseSheet({
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const paise = parseRupees(amount)
-    if (paise === null) {
+    const minor = parseAmount(amount, currency)
+    if (minor === null) {
       setError('Enter an amount above zero.')
       return
     }
@@ -48,7 +60,8 @@ export default function ExpenseSheet({
     }
     onSave({
       id: expense?.id ?? crypto.randomUUID(),
-      amountPaise: paise,
+      amountPaise: minor,
+      currency,
       category,
       bucket,
       date,
@@ -60,7 +73,7 @@ export default function ExpenseSheet({
 
   function remove() {
     if (!expense) return
-    if (window.confirm(`Delete ${formatINR(expense.amountPaise)} expense?`)) {
+    if (window.confirm(`Delete ${formatMoney(expense.amountPaise, expense.currency)} expense?`)) {
       onDelete(expense.id)
     }
   }
@@ -89,11 +102,11 @@ export default function ExpenseSheet({
         </div>
 
         <label className="sr-only" htmlFor="amount">
-          Amount in rupees
+          Amount
         </label>
         <div className="amount-field">
           <span className="prefix" aria-hidden="true">
-            ₹
+            {currencySymbol(currency)}
           </span>
           <input
             id="amount"
@@ -104,6 +117,18 @@ export default function ExpenseSheet({
             autoFocus
           />
         </div>
+
+        <label className="field-label" htmlFor="currency">
+          Currency
+        </label>
+        <select
+          id="currency"
+          className="input"
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value)}
+        >
+          <CurrencyOptions />
+        </select>
 
         <span className="field-label" id="category-label">
           Category

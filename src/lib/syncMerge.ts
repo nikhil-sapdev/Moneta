@@ -3,6 +3,7 @@ import type { AppState, BucketLimits, Category, Expense } from '../types'
 
 /** The app settings that sync as one unit. */
 export type Settings = {
+  defaultCurrency: string
   monthlyBudgetPaise: number
   bucketLimits: BucketLimits
   categories: Category[]
@@ -51,6 +52,7 @@ export function stamp(expense: Expense): number {
 
 export function pickSettings(state: AppState): Settings {
   return {
+    defaultCurrency: state.defaultCurrency,
     monthlyBudgetPaise: state.monthlyBudgetPaise,
     bucketLimits: state.bucketLimits,
     categories: state.categories,

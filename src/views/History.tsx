@@ -2,18 +2,20 @@ import { useMemo } from 'react'
 import CategoryPie from '../components/CategoryPie'
 import ExpenseRow from '../components/ExpenseRow'
 import MonthChart from '../components/MonthChart'
-import { countLabel, formatINR, monthLabel } from '../lib/format'
+import CurrencyNote from '../components/CurrencyNote'
+import { baseOf, formatMoney, type Priced } from '../lib/currency'
+import { countLabel, monthLabel } from '../lib/format'
 import { APP_VERSION } from '../lib/version'
 import type { Expense } from '../types'
 
 type Props = {
-  expenses: Expense[]
+  expenses: Priced[]
   onEdit: (expense: Expense) => void
   onAdd: () => void
   onPickMonth: (month: string) => void
 }
 
-type Group = { month: string; spent: number; saved: number; items: Expense[] }
+type Group = { month: string; spent: number; saved: number; items: Priced[] }
 
 export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props) {
   const groups = useMemo<Group[]>(() => {
@@ -24,8 +26,8 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
     for (const expense of sorted) {
       const month = expense.date.slice(0, 7)
       const group = map.get(month) ?? { month, spent: 0, saved: 0, items: [] }
-      if (expense.bucket === 'savings') group.saved += expense.amountPaise
-      else group.spent += expense.amountPaise
+      if (expense.bucket === 'savings') group.saved += baseOf(expense)
+      else group.spent += baseOf(expense)
       group.items.push(expense)
       map.set(month, group)
     }
@@ -46,10 +48,12 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
         <p className="page-sub">
           {expenses.length === 0
             ? 'Nothing saved yet'
-            : `${countLabel(expenses.length, 'expense')} · ${formatINR(spent)} spent` +
-              (saved > 0 ? ` · ${formatINR(saved)} saved` : '')}
+            : `${countLabel(expenses.length, 'expense')} · ${formatMoney(spent)} spent` +
+              (saved > 0 ? ` · ${formatMoney(saved)} saved` : '')}
         </p>
       </header>
+
+      <CurrencyNote expenses={expenses} />
 
       {groups.length > 0 && (
         <>
@@ -74,8 +78,8 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
             <div className="section-head">
               <h2>{monthLabel(group.month)}</h2>
               <span>
-                {formatINR(group.spent)}
-                {group.saved > 0 ? ` · ${formatINR(group.saved)} saved` : ''}
+                {formatMoney(group.spent)}
+                {group.saved > 0 ? ` · ${formatMoney(group.saved)} saved` : ''}
               </span>
             </div>
             {group.spent > 0 && <CategoryPie expenses={group.items} />}

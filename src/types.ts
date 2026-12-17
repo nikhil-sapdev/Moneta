@@ -42,7 +42,10 @@ export const DEFAULT_BUCKET_LIMITS: BucketLimits = {
 
 export type Expense = {
   id: string
+  /** Amount in the minor units of `currency`, for example paise or cents. */
   amountPaise: number
+  /** ISO 4217 code, for example "INR" or "USD". */
+  currency: string
   category: CategoryId
   bucket: BucketId
   /** YYYY-MM-DD */
@@ -58,6 +61,8 @@ export type AppState = {
   expenses: Expense[]
   /** Default categories plus the ones the user added. */
   categories: Category[]
+  /** Currency for new expenses. Budget and limits are in this currency. */
+  defaultCurrency: string
   monthlyBudgetPaise: number
   bucketLimits: BucketLimits
 }
@@ -68,6 +73,7 @@ export const DEFAULT_STATE: AppState = {
   version: 1,
   expenses: [],
   categories: CATEGORIES,
+  defaultCurrency: 'INR',
   monthlyBudgetPaise: DEFAULT_BUDGET_PAISE,
   bucketLimits: DEFAULT_BUCKET_LIMITS,
 }

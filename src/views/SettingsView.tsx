@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { makeCategory, MAX_CATEGORY_LABEL } from '../lib/categories'
-import { countLabel, formatINR, parseRupees } from '../lib/format'
+import CurrencyOptions from '../components/CurrencyOptions'
+import {
+  currencySymbol,
+  formatMoney,
+  parseAmount,
+  toInputAmount,
+} from '../lib/currency'
+import { countLabel } from '../lib/format'
 import { exportState, normalizeState } from '../lib/storage'
 import type { CloudSync } from '../lib/useCloudSync'
 import { APP_VERSION } from '../lib/version'
@@ -20,6 +27,7 @@ type InstallEvent = Event & {
 type Props = {
   state: AppState
   cloud: CloudSync
+  onDefaultCurrencyChange: (code: string) => void
   onBudgetChange: (paise: number) => void
   onLimitsChange: (limits: BucketLimits) => void
   onAddCategory: (category: Category) => void
@@ -45,6 +53,7 @@ function syncText(cloud: CloudSync): string {
 export default function SettingsView({
   state,
   cloud,
+  onDefaultCurrencyChange,
   onBudgetChange,
   onLimitsChange,
   onAddCategory,
@@ -53,12 +62,15 @@ export default function SettingsView({
   onImport,
   onClear,
 }: Props) {
-  const [budget, setBudget] = useState(String(state.monthlyBudgetPaise / 100))
+  const currency = state.defaultCurrency
+  const [budget, setBudget] = useState(
+    toInputAmount(state.monthlyBudgetPaise, currency),
+  )
   const [budgetError, setBudgetError] = useState('')
   const [limits, setLimits] = useState<Record<BucketId, string>>({
-    need: String(state.bucketLimits.need / 100),
-    want: String(state.bucketLimits.want / 100),
-    savings: String(state.bucketLimits.savings / 100),
+    need: toInputAmount(state.bucketLimits.need, currency),
+    want: toInputAmount(state.bucketLimits.want, currency),
+    savings: toInputAmount(state.bucketLimits.savings, currency),
   })
   const [limitsError, setLimitsError] = useState('')
   const [limitsSaved, setLimitsSaved] = useState(false)
@@ -107,7 +119,7 @@ export default function SettingsView({
   }, [])
 
   function saveBudget() {
-    const paise = parseRupees(budget)
+    const paise = parseAmount(budget, currency)
     if (paise === null) {
       setBudgetError('Enter a budget above zero.')
       setSaved(false)
@@ -122,7 +134,7 @@ export default function SettingsView({
   function saveLimits() {
     const next = { need: 0, want: 0, savings: 0 } as BucketLimits
     for (const bucket of BUCKETS) {
-      const paise = parseRupees(limits[bucket.id])
+      const paise = parseAmount(limits[bucket.id], currency)
       if (paise === null) {
         setLimitsError('Enter a limit above zero for each sub category.')
         setLimitsSaved(false)
@@ -243,11 +255,11 @@ export default function SettingsView({
         return
       }
       onImport(next)
-      setBudget(String(next.monthlyBudgetPaise / 100))
+      setBudget(toInputAmount(next.monthlyBudgetPaise, next.defaultCurrency))
       setLimits({
-        need: String(next.bucketLimits.need / 100),
-        want: String(next.bucketLimits.want / 100),
-        savings: String(next.bucketLimits.savings / 100),
+        need: toInputAmount(next.bucketLimits.need, next.defaultCurrency),
+        want: toInputAmount(next.bucketLimits.want, next.defaultCurrency),
+        savings: toInputAmount(next.bucketLimits.savings, next.defaultCurrency),
       })
       setImportMessage(`Imported ${label}.`)
     } catch {
@@ -278,21 +290,55 @@ export default function SettingsView({
         </div>
         <h1>Settings</h1>
         <p className="page-sub">
-          {countLabel(state.expenses.length, 'expense')} saved · INR ·{' '}
+          {countLabel(state.expenses.length, 'expense')} saved · {currency} ·{' '}
           {online ? 'online' : 'offline'}
         </p>
       </header>
+
+      <div className="section-head">
+        <h2>Default currency</h2>
+      </div>
+      <section className="card pad">
+        <label className="field-label" htmlFor="default-currency">
+          Currency for new expenses
+        </label>
+        <select
+          id="default-currency"
+          className="input"
+          value={currency}
+          onChange={(event) => onDefaultCurrencyChange(event.target.value)}
+        >
+          <CurrencyOptions />
+        </select>
+        <p className="hint">
+          You can pick another currency on any expense. Totals, charts, your
+          budget and limits use this currency, and other currencies are
+          converted at recent exchange rates. After you change it, check your
+          budget and limits.
+        </p>
+        <p className="hint">
+          Exchange rates by{' '}
+          <a
+            href="https://www.exchangerate-api.com"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Exchange Rate API
+          </a>
+          .
+        </p>
+      </section>
 
       <div className="section-head">
         <h2>Monthly budget</h2>
       </div>
       <section className="card pad">
         <label className="field-label" htmlFor="budget">
-          Budget in rupees
+          Budget in {currency}
         </label>
         <div className="budget-edit">
           <span className="prefix" aria-hidden="true">
-            ₹
+            {currencySymbol(currency)}
           </span>
           <input
             id="budget"
@@ -309,7 +355,7 @@ export default function SettingsView({
           </button>
         </div>
         {budgetError && <p className="form-error">{budgetError}</p>}
-        {saved && <p className="form-ok">Budget saved: {formatINR(state.monthlyBudgetPaise)}</p>}
+        {saved && <p className="form-ok">Budget saved: {formatMoney(state.monthlyBudgetPaise)}</p>}
         <p className="hint">
           The budget resets each calendar month. Spending stays in your history.
         </p>
@@ -324,7 +370,7 @@ export default function SettingsView({
             <label htmlFor={`limit-${bucket.id}`}>{bucket.label}</label>
             <div className="budget-edit">
               <span className="prefix" aria-hidden="true">
-                ₹
+                {currencySymbol(currency)}
               </span>
               <input
                 id={`limit-${bucket.id}`}

@@ -1,7 +1,7 @@
 # Kharcha
 
-Kharcha is a small expense tracker in Indian rupees (₹). It is a PWA, so you
-can install it on your phone or computer and it keeps working offline.
+Kharcha is a small multi-currency expense tracker. It is a PWA, so you can
+install it on your phone or computer and it keeps working offline.
 
 Live app: <https://nikhil-sapdev.github.io/kharcha/>
 
@@ -11,14 +11,18 @@ The screenshots use made-up sample data.
 
 | Home | Where it went | Add an expense |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="250" alt="Home with the monthly budget and Need/Want/Savings limits"> | <img src="docs/screenshots/home-recent.png" width="250" alt="Spending by category and recent expenses"> | <img src="docs/screenshots/add-expense.png" width="250" alt="New expense sheet"> |
+| <img src="docs/screenshots/home.png" width="250" alt="Home with the monthly budget and Need/Want/Savings limits"> | <img src="docs/screenshots/home-recent.png" width="250" alt="Spending by category and recent expenses in different currencies"> | <img src="docs/screenshots/add-expense.png" width="250" alt="New expense sheet with a currency picker"> |
 
-| History | Categories | Cloud sync and backup |
+| History | Default currency and budget | Cloud sync and backup |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/history.png" width="250" alt="Spending by month and a subcategory chart"> | <img src="docs/screenshots/settings-categories.png" width="250" alt="Settings with custom categories"> | <img src="docs/screenshots/settings-data.png" width="250" alt="Settings with cloud sync and backup"> |
+| <img src="docs/screenshots/history.png" width="250" alt="Spending by month and a subcategory chart"> | <img src="docs/screenshots/settings.png" width="250" alt="Settings with the default currency, budget and limits"> | <img src="docs/screenshots/settings-data.png" width="250" alt="Settings with cloud sync and backup"> |
 
 ## Features
 
+- **Multi-currency**: pick a default currency in Settings, and change the
+  currency on any expense. New expenses start in your default currency.
+  Totals, charts, your budget and limits are shown in the default currency,
+  and other currencies are converted at recent exchange rates.
 - **Quick expense entry**: add an amount, category, date and note, and edit or
   delete it later.
 - **Monthly budget**: set a budget and see how much is left, or how far over

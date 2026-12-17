@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { currentMonthKey } from './lib/format'
 import { replacementCategory, setCategoryList } from './lib/categories'
+import { priceExpenses, rescale, setDefaultCurrency } from './lib/currency'
+import { useRates } from './lib/rates'
 import { loadState, saveState } from './lib/storage'
 import { useCloudSync } from './lib/useCloudSync'
 import { markVersionSeen, pendingVersion } from './lib/update'
@@ -64,8 +66,19 @@ export default function App() {
 
   const cloud = useCloudSync(state, setState)
 
-  // Children read categories while they render, so this runs before them.
+  const hasOtherCurrency = state.expenses.some(
+    (e) => e.currency !== state.defaultCurrency,
+  )
+  const rates = useRates(hasOtherCurrency)
+  const priced = useMemo(
+    () => priceExpenses(state.expenses, state.defaultCurrency, rates),
+    [state.expenses, state.defaultCurrency, rates],
+  )
+
+  // Children read categories and the currency while they render, so this
+  // runs before them.
   setCategoryList(state.categories)
+  setDefaultCurrency(state.defaultCurrency)
 
   useEffect(() => {
     saveState(state)
@@ -108,6 +121,23 @@ export default function App() {
     })
   }
 
+  function changeDefaultCurrency(code: string) {
+    setState((current) => {
+      if (current.defaultCurrency === code) return current
+      const from = current.defaultCurrency
+      return {
+        ...current,
+        defaultCurrency: code,
+        monthlyBudgetPaise: rescale(current.monthlyBudgetPaise, from, code),
+        bucketLimits: {
+          need: rescale(current.bucketLimits.need, from, code),
+          want: rescale(current.bucketLimits.want, from, code),
+          savings: rescale(current.bucketLimits.savings, from, code),
+        },
+      }
+    })
+  }
+
   function closeUpdateNotice() {
     if (updateVersion) markVersionSeen(updateVersion)
     setUpdateVersion(null)
@@ -139,7 +169,7 @@ export default function App() {
     <div className="app">
       {tab === 'home' && (
         <Home
-          expenses={state.expenses}
+          expenses={priced}
           month={month}
           budgetPaise={state.monthlyBudgetPaise}
           bucketLimits={state.bucketLimits}
@@ -151,7 +181,7 @@ export default function App() {
 
       {tab === 'history' && (
         <History
-          expenses={state.expenses}
+          expenses={priced}
           onEdit={(expense) => setSheet({ expense })}
           onAdd={() => setSheet({ expense: null })}
           onPickMonth={(next) => {
@@ -165,6 +195,7 @@ export default function App() {
         <SettingsView
           state={state}
           cloud={cloud}
+          onDefaultCurrencyChange={changeDefaultCurrency}
           onBudgetChange={(paise) =>
             setState((current) => ({ ...current, monthlyBudgetPaise: paise }))
           }
@@ -235,6 +266,7 @@ export default function App() {
       {sheet && (
         <ExpenseSheet
           expense={sheet.expense}
+          defaultCurrency={state.defaultCurrency}
           onClose={() => setSheet(null)}
           onSave={saveExpense}
           onDelete={deleteExpense}

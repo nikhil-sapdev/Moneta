@@ -1,4 +1,5 @@
-import { formatINR, formatDay } from '../lib/format'
+import { formatMoney } from '../lib/currency'
+import { formatDay } from '../lib/format'
 import { categoryOf } from '../lib/categories'
 import { type Expense } from '../types'
 
@@ -20,7 +21,7 @@ export default function ExpenseRow({ expense, showDate, onClick }: Props) {
       type="button"
       className="expense"
       onClick={() => onClick(expense)}
-      aria-label={`${title}, ${formatINR(expense.amountPaise)}. Edit.`}
+      aria-label={`${title}, ${formatMoney(expense.amountPaise, expense.currency)}. Edit.`}
     >
       <span
         className="expense-icon"
@@ -33,7 +34,7 @@ export default function ExpenseRow({ expense, showDate, onClick }: Props) {
         <span className="expense-title">{title}</span>
         <span className="expense-sub">{sub}</span>
       </span>
-      <span className="expense-amount">{formatINR(expense.amountPaise)}</span>
+      <span className="expense-amount">{formatMoney(expense.amountPaise, expense.currency)}</span>
     </button>
   )
 }
