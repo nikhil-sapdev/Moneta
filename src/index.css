@@ -1584,7 +1584,9 @@ select.input {
 
 .notice {
   width: 100%;
-  max-width: 330px;
+  max-width: 360px;
+  max-height: min(720px, calc(100dvh - 36px));
+  overflow-y: auto;
   padding: 22px 20px 20px;
   border-radius: 20px;
   background: var(--card);
@@ -1615,6 +1617,36 @@ select.input {
   margin-top: 6px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.release-notes {
+  margin-top: 16px;
+  text-align: left;
+}
+
+.release-notes section + section {
+  margin-top: 14px;
+}
+
+.release-notes h3 {
+  margin: 0 0 5px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.release-notes ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.release-notes li + li {
+  margin-top: 4px;
 }
 
 .notice .btn {
