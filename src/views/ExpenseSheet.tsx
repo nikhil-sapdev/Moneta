@@ -87,7 +87,8 @@ export default function ExpenseSheet({
   return (
     <div className="overlay" onClick={onClose}>
       <form
-        className="sheet"
+        className="sheet transaction-sheet"
+        data-kind={kind}
         role="dialog"
         aria-modal="true"
         aria-label={expense ? `Edit ${expense.kind}` : `New ${kind}`}

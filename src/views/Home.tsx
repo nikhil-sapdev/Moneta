@@ -90,7 +90,21 @@ export default function Home({
     return totals
   }, [monthExpenses])
 
-  const recent = monthExpenses.slice(0, 5)
+  const recent = useMemo(() => {
+    const recurring = monthExpenses.filter((expense) =>
+      Boolean(expense.recurringPaymentId),
+    )
+    const regular = monthExpenses.filter(
+      (expense) => !expense.recurringPaymentId,
+    )
+    const recurringSlots = Math.min(2, recurring.length)
+    return [...recurring.slice(0, recurringSlots), ...regular]
+      .slice(0, 5)
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) || b.createdAt - a.createdAt,
+      )
+  }, [monthExpenses])
   const isFuture = month >= currentMonthKey()
   const allSpending = expenses
     .filter(

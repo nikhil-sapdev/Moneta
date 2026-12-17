@@ -106,7 +106,8 @@ export default function RecurringSheet({
   return (
     <div className="overlay" onClick={onClose}>
       <form
-        className="sheet"
+        className="sheet transaction-sheet"
+        data-kind={kind}
         role="dialog"
         aria-modal="true"
         aria-label={payment ? `Edit recurring ${payment.kind}` : `New recurring ${kind}`}
