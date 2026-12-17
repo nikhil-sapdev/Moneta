@@ -28,6 +28,7 @@ export default function History({
   onPickMonth,
 }: Props) {
   const [query, setQuery] = useState('')
+  const [pieMonth, setPieMonth] = useState('')
   const accountNames = useMemo(
     () => new Map(accounts.map((account) => [account.id, account.name])),
     [accounts],
@@ -68,6 +69,9 @@ export default function History({
 
   const spent = groups.reduce((sum, g) => sum + g.spent, 0)
   const saved = groups.reduce((sum, g) => sum + g.saved, 0)
+  const foundPieIndex = groups.findIndex((group) => group.month === pieMonth)
+  const pieIndex = foundPieIndex >= 0 ? foundPieIndex : 0
+  const pieGroup = groups[pieIndex]
 
   return (
     <div className="view">
@@ -108,6 +112,42 @@ export default function History({
         </>
       )}
 
+      {pieGroup && (
+        <>
+          <div className="pie-month-nav" aria-label="Pie chart month">
+            <button
+              type="button"
+              className="month-btn"
+              aria-label="Previous month in pie chart"
+              disabled={pieIndex >= groups.length - 1}
+              onClick={() => setPieMonth(groups[pieIndex + 1].month)}
+            >
+              ‹
+            </button>
+            <div>
+              <span>Subcategory breakdown</span>
+              <strong>{monthLabel(pieGroup.month)}</strong>
+            </div>
+            <button
+              type="button"
+              className="month-btn"
+              aria-label="Next month in pie chart"
+              disabled={pieIndex <= 0}
+              onClick={() => setPieMonth(groups[pieIndex - 1].month)}
+            >
+              ›
+            </button>
+          </div>
+          {pieGroup.spent > 0 ? (
+            <CategoryPie expenses={pieGroup.items} />
+          ) : (
+            <section className="card empty compact">
+              <p>No spending in {monthLabel(pieGroup.month)}.</p>
+            </section>
+          )}
+        </>
+      )}
+
       {groups.length === 0 ? (
         <section className="card empty">
           <p>
@@ -135,7 +175,6 @@ export default function History({
                 {group.saved > 0 ? ` · ${formatMoney(group.saved)} saved` : ''}
               </span>
             </div>
-            {group.spent > 0 && <CategoryPie expenses={group.items} />}
             <div className="card">
               {group.items.map((expense) => (
                 <ExpenseRow

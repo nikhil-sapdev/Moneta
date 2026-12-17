@@ -258,6 +258,34 @@ p {
   cursor: default;
 }
 
+.pie-month-nav {
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 10px;
+}
+
+.pie-month-nav > div {
+  text-align: center;
+}
+
+.pie-month-nav span {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pie-month-nav strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+}
+
 /* ---------- Home tabs and recurring payments ---------- */
 
 .home-tabs {
