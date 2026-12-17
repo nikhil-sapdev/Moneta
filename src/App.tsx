@@ -349,6 +349,7 @@ export default function App() {
           expenses={priced}
           transfers={state.transfers}
           defaultCurrency={state.defaultCurrency}
+          rates={rates}
           onAdd={(account) => {
             setState((current) => ({
               ...current,

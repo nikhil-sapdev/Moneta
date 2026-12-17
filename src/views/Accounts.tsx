@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import CurrencyOptions from '../components/CurrencyOptions'
 import {
   baseOf,
+  convertMinor,
   formatMoney,
-  getDefaultCurrency,
   type Priced,
   parseAmount,
   toInputAmount,
 } from '../lib/currency'
 import { addMonths, currentMonthKey, formatDay, monthLabel } from '../lib/format'
+import type { Rates } from '../lib/rates'
 import {
   ACCOUNT_TYPES,
   accountTypeOf,
@@ -26,6 +27,7 @@ type Props = {
   expenses: Priced[]
   transfers: Transfer[]
   defaultCurrency: string
+  rates: Rates | null
   onAdd: (account: Account) => void
   onUpdate: (account: Account) => void
   onSaveTransfer: (transfer: Transfer) => void
@@ -39,6 +41,7 @@ export default function Accounts({
   expenses,
   transfers,
   defaultCurrency,
+  rates,
   onAdd,
   onUpdate,
   onSaveTransfer,
@@ -53,28 +56,75 @@ export default function Accounts({
   const [transferSheet, setTransferSheet] = useState<Transfer | null | undefined>(undefined)
   const [transferMonth, setTransferMonth] = useState(currentMonthKey)
   const month = currentMonthKey()
-  const currency = getDefaultCurrency()
 
   const stats = useMemo(() => {
-    const totals = new Map<string, { spent: number; count: number }>()
+    const totals = new Map<
+      string,
+      { spent: number; count: number; balance: number; missingRate: boolean }
+    >()
     for (const account of accounts) {
-      totals.set(account.id, { spent: 0, count: 0 })
+      totals.set(account.id, {
+        spent: 0,
+        count: 0,
+        balance: account.balancePaise,
+        missingRate: false,
+      })
     }
     for (const expense of expenses) {
-      if (
-        !expense.date.startsWith(month) ||
-        expense.kind === 'income' ||
-        expense.bucket === 'savings'
-      ) {
-        continue
-      }
       const current = totals.get(expense.accountId)
-      if (!current) continue
-      current.spent += baseOf(expense)
-      current.count++
+      const account = accounts.find((item) => item.id === expense.accountId)
+      if (!current || !account) continue
+      const amount = convertMinor(
+        expense.amountPaise,
+        expense.currency,
+        account.currency,
+        rates,
+      )
+      if (amount === null) {
+        current.missingRate = true
+      } else if (account.type === 'credit') {
+        current.balance += expense.kind === 'income' ? -amount : amount
+      } else {
+        current.balance += expense.kind === 'income' ? amount : -amount
+      }
+      if (
+        expense.date.startsWith(month) &&
+        expense.kind === 'expense' &&
+        expense.bucket !== 'savings'
+      ) {
+        current.spent += baseOf(expense)
+        current.count++
+      }
+    }
+    for (const transfer of transfers) {
+      const from = totals.get(transfer.fromAccountId)
+      const fromAccount = accounts.find(
+        (account) => account.id === transfer.fromAccountId,
+      )
+      const to = totals.get(transfer.toAccountId)
+      const toAccount = accounts.find(
+        (account) => account.id === transfer.toAccountId,
+      )
+      if (!from || !to || !fromAccount || !toAccount) continue
+      const outgoing = convertMinor(
+        transfer.amountPaise,
+        transfer.currency,
+        fromAccount.currency,
+        rates,
+      )
+      const incoming = convertMinor(
+        transfer.amountPaise,
+        transfer.currency,
+        toAccount.currency,
+        rates,
+      )
+      if (outgoing === null) from.missingRate = true
+      else from.balance += fromAccount.type === 'credit' ? outgoing : -outgoing
+      if (incoming === null) to.missingRate = true
+      else to.balance += toAccount.type === 'credit' ? -incoming : incoming
     }
     return totals
-  }, [accounts, expenses, month])
+  }, [accounts, expenses, month, rates, transfers])
 
   useEffect(() => {
     if (!formMode) return
@@ -172,7 +222,12 @@ export default function Accounts({
       <section className="card accounts-list">
         {accounts.map((account) => {
           const kind = accountTypeOf(account.type)
-          const total = stats.get(account.id) ?? { spent: 0, count: 0 }
+          const total = stats.get(account.id) ?? {
+            spent: 0,
+            count: 0,
+            balance: account.balancePaise,
+            missingRate: false,
+          }
           return (
             <div className="account-row" key={account.id}>
               <span className="account-icon" aria-hidden="true">
@@ -185,10 +240,12 @@ export default function Accounts({
                   {total.count === 1 ? 'expense' : 'expenses'} this month
                   <br />
                   Starting balance: {formatMoney(account.balancePaise, account.currency)}
+                  {total.missingRate && ' · Rate unavailable'}
                 </span>
               </span>
-              <span className="account-total">
-                {formatMoney(total.spent, currency)}
+              <span className="account-total account-current">
+                <span>{account.type === 'credit' ? 'Owed' : 'Balance'}</span>
+                {formatMoney(total.balance, account.currency)}
               </span>
               <button
                 type="button"
