@@ -72,6 +72,11 @@ export default function History({
   const foundPieIndex = groups.findIndex((group) => group.month === pieMonth)
   const pieIndex = foundPieIndex >= 0 ? foundPieIndex : 0
   const pieGroup = groups[pieIndex]
+  const visibleGroups = query.trim()
+    ? groups
+    : pieGroup
+      ? [pieGroup]
+      : []
 
   return (
     <div className="view">
@@ -112,7 +117,7 @@ export default function History({
         </>
       )}
 
-      {pieGroup && (
+      {query.trim() === '' && pieGroup && (
         <>
           <div className="pie-month-nav" aria-label="Pie chart month">
             <button
@@ -166,7 +171,7 @@ export default function History({
           )}
         </section>
       ) : (
-        groups.map((group) => (
+        visibleGroups.map((group) => (
           <section key={group.month}>
             <div className="section-head">
               <h2>{monthLabel(group.month)}</h2>
