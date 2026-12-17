@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import CurrencyNote from '../components/CurrencyNote'
 import ExpenseRow from '../components/ExpenseRow'
+import type { Rates } from '../lib/rates'
+import RecurringView from './RecurringView'
 import { baseOf, formatMoney, type Priced } from '../lib/currency'
 import { APP_VERSION } from '../lib/version'
 import {
@@ -14,8 +16,10 @@ import {
   BUCKETS,
   bucketOf,
   type BucketId,
+  type Account,
   type BucketLimits,
   type Expense,
+  type RecurringPayment,
 } from '../types'
 
 type Props = {
@@ -23,9 +27,15 @@ type Props = {
   month: string
   budgetPaise: number
   bucketLimits: BucketLimits
+  recurringPayments: RecurringPayment[]
+  accounts: Account[]
+  defaultCurrency: string
+  rates: Rates | null
   onMonthChange: (month: string) => void
   onEdit: (expense: Expense) => void
   onAdd: () => void
+  onSaveRecurring: (payment: RecurringPayment) => void
+  onDeleteRecurring: (id: string) => void
 }
 
 export default function Home({
@@ -33,10 +43,17 @@ export default function Home({
   month,
   budgetPaise,
   bucketLimits,
+  recurringPayments,
+  accounts,
+  defaultCurrency,
+  rates,
   onMonthChange,
   onEdit,
   onAdd,
+  onSaveRecurring,
+  onDeleteRecurring,
 }: Props) {
+  const [homeTab, setHomeTab] = useState<'overview' | 'recurring'>('overview')
   const monthExpenses = useMemo(
     () =>
       expenses
@@ -110,6 +127,27 @@ export default function Home({
         </div>
       </header>
 
+      <div className="home-tabs" role="tablist" aria-label="Home view">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'overview'}
+          onClick={() => setHomeTab('overview')}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={homeTab === 'recurring'}
+          onClick={() => setHomeTab('recurring')}
+        >
+          Recurring
+        </button>
+      </div>
+
+      {homeTab === 'overview' ? (
+        <>
       <section className="budget-card">
         <p className="budget-label">Spent this month</p>
         <p className="budget-amount">{formatMoney(spent)}</p>
@@ -263,6 +301,17 @@ export default function Home({
             ))}
           </section>
         </>
+      )}
+        </>
+      ) : (
+        <RecurringView
+          payments={recurringPayments}
+          accounts={accounts}
+          defaultCurrency={defaultCurrency}
+          rates={rates}
+          onSave={onSaveRecurring}
+          onDelete={onDeleteRecurring}
+        />
       )}
     </div>
   )

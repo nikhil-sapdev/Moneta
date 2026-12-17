@@ -11,6 +11,8 @@ import {
   type Category,
   type CategoryId,
   type Expense,
+  type RecurringPayment,
+  type ThemePreference,
 } from '../types'
 import { MAX_CATEGORY_LABEL } from './categories'
 import {
@@ -84,6 +86,64 @@ function cleanCategories(value: unknown): Category[] {
     list.push(category)
   }
   return list.length > 0 ? list : [...CATEGORIES]
+}
+
+function cleanRecurringPayments(
+  value: unknown,
+  categoryIds: Set<string>,
+  fallbackCategoryId: CategoryId,
+  accountIds: Set<string>,
+  fallbackAccountId: string,
+  fallbackCurrency: string,
+): RecurringPayment[] {
+  const payments: RecurringPayment[] = []
+  const seen = new Set<string>()
+  for (const raw of Array.isArray(value) ? value : []) {
+    if (typeof raw !== 'object' || raw === null) continue
+    const item = raw as Record<string, unknown>
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    const name =
+      typeof item.name === 'string' ? item.name.trim().slice(0, 80) : ''
+    const amount = Number(item.amountPaise)
+    const startDate = typeof item.startDate === 'string' ? item.startDate : ''
+    const endDate =
+      typeof item.endDate === 'string' && DATE_RE.test(item.endDate)
+        ? item.endDate
+        : null
+    if (
+      !id || !name || seen.has(id) ||
+      !Number.isFinite(amount) || amount <= 0 ||
+      !DATE_RE.test(startDate) || (endDate !== null && endDate < startDate)
+    ) continue
+    seen.add(id)
+    const category = categoryIds.has(String(item.category))
+      ? String(item.category)
+      : fallbackCategoryId
+    const bucket = (
+      BUCKET_IDS.has(String(item.bucket)) ? item.bucket : 'need'
+    ) as BucketId
+    payments.push({
+      id,
+      name,
+      amountPaise: Math.round(amount),
+      currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
+      accountId: accountIds.has(String(item.accountId))
+        ? String(item.accountId)
+        : fallbackAccountId,
+      category,
+      bucket,
+      startDate,
+      endDate,
+      createdAt:
+        typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+          ? item.createdAt
+          : Date.now(),
+      ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+        ? { updatedAt: item.updatedAt }
+        : {}),
+    })
+  }
+  return payments
 }
 
 function cleanExpense(
@@ -166,6 +226,18 @@ export function normalizeState(value: unknown): AppState | null {
     ? data.defaultCurrency
     : LEGACY_CURRENCY
   const defaults = defaultBudgetsFor(defaultCurrency)
+  const recurringPayments = cleanRecurringPayments(
+    data.recurringPayments,
+    categoryIds,
+    fallbackId,
+    accountIds,
+    accounts[0].id,
+    defaultCurrency,
+  )
+  const theme: ThemePreference =
+    data.theme === 'light' || data.theme === 'dark' || data.theme === 'system'
+      ? data.theme
+      : 'system'
   const expenses = data.expenses
     .map((e) => cleanExpense(
       e,
@@ -193,6 +265,8 @@ export function normalizeState(value: unknown): AppState | null {
     expenses,
     categories,
     accounts,
+    recurringPayments,
+    theme,
     defaultCurrency,
     bucketLimits,
     monthlyBudgetPaise:
@@ -235,6 +309,8 @@ export function exportState(state: AppState): void {
     bucketLimits: state.bucketLimits,
     categories: state.categories,
     accounts: state.accounts,
+    recurringPayments: state.recurringPayments,
+    theme: state.theme,
     expenses: state.expenses,
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], {

@@ -18,6 +18,8 @@ export const CATEGORIES: Category[] = [
   { id: 'other', label: 'Other', emoji: '📦', color: '#7a7f74' },
 ]
 
+export type ThemePreference = 'system' | 'light' | 'dark'
+
 export type AccountType = 'cash' | 'checking' | 'savings' | 'credit' | 'other'
 
 export type Account = {
@@ -81,6 +83,23 @@ export type Expense = {
   updatedAt?: number
 }
 
+
+export type RecurringPayment = {
+  id: string
+  name: string
+  /** Amount in the minor units of `currency`. */
+  amountPaise: number
+  currency: string
+  accountId: string
+  category: CategoryId
+  bucket: BucketId
+  /** YYYY-MM-DD, paid monthly on this day until endDate. */
+  startDate: string
+  endDate: string | null
+  createdAt: number
+  updatedAt?: number
+}
+
 export type AppState = {
   version: 1
   expenses: Expense[]
@@ -88,6 +107,8 @@ export type AppState = {
   categories: Category[]
   /** Places expenses belong to, such as a bank account or credit card. */
   accounts: Account[]
+  recurringPayments: RecurringPayment[]
+  theme: ThemePreference
   /** Currency for new expenses. Budget and limits are in this currency. */
   defaultCurrency: string
   monthlyBudgetPaise: number
@@ -101,6 +122,8 @@ export const DEFAULT_STATE: AppState = {
   expenses: [],
   categories: CATEGORIES,
   accounts: DEFAULT_ACCOUNTS,
+  recurringPayments: [],
+  theme: 'system',
   defaultCurrency: 'INR',
   monthlyBudgetPaise: DEFAULT_BUDGET_PAISE,
   bucketLimits: DEFAULT_BUCKET_LIMITS,

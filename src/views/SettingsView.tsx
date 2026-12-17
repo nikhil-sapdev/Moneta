@@ -18,6 +18,7 @@ import {
   type BucketId,
   type BucketLimits,
   type Category,
+  type ThemePreference,
 } from '../types'
 
 type InstallEvent = Event & {
@@ -37,6 +38,7 @@ type Props = {
   onImport: (state: AppState) => void
   onClear: () => void
   onNotify: (message: string) => void
+  onThemeChange: (theme: ThemePreference) => void
 }
 
 function syncText(cloud: CloudSync): string {
@@ -64,6 +66,7 @@ export default function SettingsView({
   onImport,
   onClear,
   onNotify,
+  onThemeChange,
 }: Props) {
   const currency = state.defaultCurrency
   const [budget, setBudget] = useState(
@@ -299,6 +302,7 @@ export default function SettingsView({
   const matches = (...terms: string[]) =>
     normalizedSearch === '' ||
     terms.some((term) => term.toLowerCase().includes(normalizedSearch))
+  const showAppearance = matches('appearance theme dark light system mode')
   const showCurrency = matches(
     'default currency currency exchange rates money',
   )
@@ -309,6 +313,7 @@ export default function SettingsView({
   const showCloud = cloud.configured && matches('cloud sync sign in backup google account')
   const showData = matches('your data export import backup restore delete')
   const hasMatches = [
+    showAppearance,
     showCurrency,
     showBudget,
     showLimits,
@@ -351,6 +356,37 @@ export default function SettingsView({
             Clear search
           </button>
         </section>
+      )}
+
+      {showAppearance && (
+        <>
+          <div className="section-head">
+            <h2>Appearance</h2>
+          </div>
+          <section className="card pad">
+            <label className="field-label">Color mode</label>
+            <div className="appearance-options" role="group" aria-label="Color mode">
+              {([
+                ['system', 'System'],
+                ['light', 'Light'],
+                ['dark', 'Dark'],
+              ] as [ThemePreference, string][]).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="chip"
+                  aria-pressed={state.theme === value}
+                  onClick={() => onThemeChange(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="hint">
+              System follows this device. Your choice is saved for this app.
+            </p>
+          </section>
+        </>
       )}
 
       {showCurrency && (

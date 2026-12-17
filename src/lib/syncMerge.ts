@@ -1,5 +1,13 @@
 import { normalizeState } from './storage'
-import type { Account, AppState, BucketLimits, Category, Expense } from '../types'
+import type {
+  Account,
+  AppState,
+  BucketLimits,
+  Category,
+  Expense,
+  RecurringPayment,
+  ThemePreference,
+} from '../types'
 
 /** The app settings that sync as one unit. */
 export type Settings = {
@@ -8,6 +16,8 @@ export type Settings = {
   bucketLimits: BucketLimits
   categories: Category[]
   accounts: Account[]
+  recurringPayments: RecurringPayment[]
+  theme: ThemePreference
 }
 
 /** An expense or a deletion marker, as stored in the cloud. */
@@ -58,6 +68,8 @@ export function pickSettings(state: AppState): Settings {
     bucketLimits: state.bucketLimits,
     categories: state.categories,
     accounts: state.accounts,
+    recurringPayments: state.recurringPayments,
+    theme: state.theme,
   }
 }
 
@@ -159,11 +171,25 @@ export function planSync(input: {
       const extraAccounts = local.accounts.filter(
         (account) => !knownAccounts.has(account.id),
       )
-      if (extra.length > 0 || extraAccounts.length > 0) {
+      const knownPayments = new Set(
+        merged.recurringPayments.map((payment) => payment.id),
+      )
+      const extraPayments = local.recurringPayments.filter(
+        (payment) => !knownPayments.has(payment.id),
+      )
+      if (
+        extra.length > 0 ||
+        extraAccounts.length > 0 ||
+        extraPayments.length > 0
+      ) {
         merged = {
           ...merged,
           categories: [...merged.categories, ...extra],
           accounts: [...merged.accounts, ...extraAccounts],
+          recurringPayments: [
+            ...merged.recurringPayments,
+            ...extraPayments,
+          ],
         }
         pushSettings = merged
       }

@@ -132,6 +132,8 @@ function toSettings(data: Record<string, unknown>): Settings | null {
         bucketLimits: state.bucketLimits,
         categories: state.categories,
         accounts: state.accounts,
+        recurringPayments: state.recurringPayments,
+        theme: state.theme,
       }
     : null
 }

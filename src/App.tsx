@@ -83,9 +83,11 @@ export default function App() {
 
   const cloud = useCloudSync(state, setState)
 
-  const hasOtherCurrency = state.expenses.some(
-    (e) => e.currency !== state.defaultCurrency,
-  )
+  const hasOtherCurrency =
+    state.expenses.some((e) => e.currency !== state.defaultCurrency) ||
+    state.recurringPayments.some(
+      (payment) => payment.currency !== state.defaultCurrency,
+    )
   const rates = useRates(hasOtherCurrency)
   const priced = useMemo(
     () => priceExpenses(state.expenses, state.defaultCurrency, rates),
@@ -100,6 +102,25 @@ export default function App() {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const resolved =
+        state.theme === 'system'
+          ? media.matches
+            ? 'dark'
+            : 'light'
+          : state.theme
+      document.documentElement.dataset.theme = resolved
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', resolved === 'dark' ? '#111712' : '#0e7a4f')
+    }
+    applyTheme()
+    media.addEventListener('change', applyTheme)
+    return () => media.removeEventListener('change', applyTheme)
+  }, [state.theme])
 
   useEffect(
     () => () => {
@@ -208,9 +229,38 @@ export default function App() {
           month={month}
           budgetPaise={state.monthlyBudgetPaise}
           bucketLimits={state.bucketLimits}
+          recurringPayments={state.recurringPayments}
+          accounts={state.accounts}
+          defaultCurrency={state.defaultCurrency}
+          rates={rates}
           onMonthChange={setMonth}
           onEdit={(expense) => setSheet({ expense })}
           onAdd={() => setSheet({ expense: null })}
+          onSaveRecurring={(payment) => {
+            const exists = state.recurringPayments.some(
+              (item) => item.id === payment.id,
+            )
+            setState((current) => ({
+              ...current,
+              recurringPayments: exists
+                ? current.recurringPayments.map((item) =>
+                    item.id === payment.id ? payment : item,
+                  )
+                : [...current.recurringPayments, payment],
+            }))
+            notify(
+              exists ? 'Recurring payment updated' : 'Recurring payment added',
+            )
+          }}
+          onDeleteRecurring={(id) => {
+            setState((current) => ({
+              ...current,
+              recurringPayments: current.recurringPayments.filter(
+                (payment) => payment.id !== id,
+              ),
+            }))
+            notify('Recurring payment deleted')
+          }}
         />
       )}
 
@@ -255,6 +305,10 @@ export default function App() {
           state={state}
           cloud={cloud}
           onNotify={notify}
+          onThemeChange={(theme) => {
+            setState((current) => ({ ...current, theme }))
+            notify('Appearance updated')
+          }}
           onDefaultCurrencyChange={changeDefaultCurrency}
           onBudgetChange={(paise) => {
             setState((current) => ({ ...current, monthlyBudgetPaise: paise }))
@@ -270,6 +324,7 @@ export default function App() {
             setState((current) => ({
               ...current,
               expenses: [],
+              recurringPayments: [],
             }))
           }
         />

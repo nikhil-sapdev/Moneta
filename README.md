@@ -27,6 +27,9 @@ The screenshots use made-up sample data.
   and other currencies are converted at recent exchange rates.
 - **Quick expense entry**: add an amount, category, date and note, and edit or
   delete it later.
+- **Recurring payments**: keep monthly bills and debt payments, see the next
+  and past occurrences, and spot each payment's end date on a payoff timeline.
+- **Appearance**: choose Light, Dark or System mode in Settings.
 - **Monthly budget**: set a budget and see how much is left, or how far over
   you are.
 - **Need / Want / Savings limits**: tag each expense and track it against its
