@@ -517,68 +517,62 @@ export default function SettingsView({
         </div>
       </section>
 
-      <div className="section-head">
-        <h2>Cloud sync</h2>
-      </div>
-      <section className="card">
-        {!cloud.configured ? (
-          <div className="row">
-            <div>
-              <p className="row-title">Not set up</p>
-              <p className="row-sub">
-                This build has no Firebase project. See the README to turn on
-                free cloud sync.
-              </p>
-            </div>
+      {cloud.configured && (
+        <>
+          <div className="section-head">
+            <h2>Cloud sync</h2>
           </div>
-        ) : cloud.user ? (
-          <>
-            <div className="row">
-              <div>
-                <p className="row-title">{cloud.user.email ?? 'Signed in'}</p>
-                <p className="row-sub">{syncText(cloud)}</p>
+          <section className="card">
+            {cloud.user ? (
+              <>
+                <div className="row">
+                  <div>
+                    <p className="row-title">{cloud.user.email ?? 'Signed in'}</p>
+                    <p className="row-sub">{syncText(cloud)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={cloud.status === 'syncing'}
+                    onClick={cloud.syncNow}
+                  >
+                    Sync now
+                  </button>
+                </div>
+                <div className="row">
+                  <div>
+                    <p className="row-title">Sign out</p>
+                    <p className="row-sub">
+                      Stops syncing. Your data stays here and in the cloud.
+                    </p>
+                  </div>
+                  <button type="button" className="btn" onClick={cloud.signOut}>
+                    Sign out
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="row">
+                <div>
+                  <p className="row-title">Back up and sync</p>
+                  <p className="row-sub">
+                    {cloud.error ||
+                      'Sign in with Google to keep expenses in your own cloud account and share them across devices.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={cloud.checking}
+                  onClick={cloud.signIn}
+                >
+                  Sign in
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn"
-                disabled={cloud.status === 'syncing'}
-                onClick={cloud.syncNow}
-              >
-                Sync now
-              </button>
-            </div>
-            <div className="row">
-              <div>
-                <p className="row-title">Sign out</p>
-                <p className="row-sub">
-                  Stops syncing. Your data stays here and in the cloud.
-                </p>
-              </div>
-              <button type="button" className="btn" onClick={cloud.signOut}>
-                Sign out
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="row">
-            <div>
-              <p className="row-title">Back up and sync</p>
-              <p className="row-sub">
-                {cloud.error ||
-                  'Sign in with Google to keep expenses in your own cloud account and share them across devices.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={cloud.checking}
-              onClick={cloud.signIn}
-            >
-              Sign in
-            </button>
-          </div>
-        )}
-      </section>
+            )}
+          </section>
+        </>
+      )}
 
       <div className="section-head">
         <h2>Your data</h2>

@@ -6,6 +6,12 @@ Firebase project, so it is backed up and shared across devices.
 
 ## Cloud sync (Firebase, free)
 
+Users only tap **Settings > Cloud sync > Sign in** and pick their Google
+account. The steps below are a one-time setup for the app owner. All users share
+one Firebase project, and each user's data is kept under their own account id.
+The free-plan limits below are shared by all users. The owner can see the data
+in the Firebase console. Without the setup, the section stays hidden.
+
 Cloud sync uses Google sign-in and Cloud Firestore. It runs on Firebase's free
 Spark plan (no card needed): 1 GiB storage, 50k reads and 20k writes per day.
 That is far more than a personal expense tracker uses. The app still works
@@ -24,7 +30,8 @@ offline and syncs when it is back online.
 7. Run `npm run build` (or `npm run dev`), open **Settings > Cloud sync** and
    sign in.
 
-Without these values the app builds as before and cloud sync stays off.
+Without these values the app builds as before and the Cloud sync section is
+hidden.
 
 How it syncs: each expense is a document under `users/<uid>/items`. The newer
 edit wins per expense, and deletions sync as markers. Budget, limits and
