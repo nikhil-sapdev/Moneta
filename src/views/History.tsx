@@ -1,15 +1,18 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import SearchField from '../components/SearchField'
 import CategoryPie from '../components/CategoryPie'
 import ExpenseRow from '../components/ExpenseRow'
 import MonthChart from '../components/MonthChart'
 import CurrencyNote from '../components/CurrencyNote'
 import { baseOf, formatMoney, type Priced } from '../lib/currency'
+import { categoryOf } from '../lib/categories'
 import { countLabel, monthLabel } from '../lib/format'
 import { APP_VERSION } from '../lib/version'
-import type { Expense } from '../types'
+import type { Account, Expense } from '../types'
 
 type Props = {
   expenses: Priced[]
+  accounts: Account[]
   onEdit: (expense: Expense) => void
   onAdd: () => void
   onPickMonth: (month: string) => void
@@ -17,9 +20,38 @@ type Props = {
 
 type Group = { month: string; spent: number; saved: number; items: Priced[] }
 
-export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props) {
+export default function History({
+  expenses,
+  accounts,
+  onEdit,
+  onAdd,
+  onPickMonth,
+}: Props) {
+  const [query, setQuery] = useState('')
+  const accountNames = useMemo(
+    () => new Map(accounts.map((account) => [account.id, account.name])),
+    [accounts],
+  )
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    if (!needle) return expenses
+    return expenses.filter((expense) => {
+      const category = categoryOf(expense.category)
+      const account = accountNames.get(expense.accountId) ?? ''
+      return [
+        expense.note,
+        category.label,
+        category.emoji,
+        expense.bucket,
+        expense.currency,
+        expense.date,
+        account,
+        formatMoney(expense.amountPaise, expense.currency),
+      ].some((value) => value.toLowerCase().includes(needle))
+    })
+  }, [accountNames, expenses, query])
   const groups = useMemo<Group[]>(() => {
-    const sorted = [...expenses].sort(
+    const sorted = [...filtered].sort(
       (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt,
     )
     const map = new Map<string, Group>()
@@ -32,7 +64,7 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
       map.set(month, group)
     }
     return [...map.values()]
-  }, [expenses])
+  }, [filtered])
 
   const spent = groups.reduce((sum, g) => sum + g.spent, 0)
   const saved = groups.reduce((sum, g) => sum + g.saved, 0)
@@ -48,29 +80,50 @@ export default function History({ expenses, onEdit, onAdd, onPickMonth }: Props)
         <p className="page-sub">
           {expenses.length === 0
             ? 'Nothing saved yet'
-            : `${countLabel(expenses.length, 'expense')} · ${formatMoney(spent)} spent` +
-              (saved > 0 ? ` · ${formatMoney(saved)} saved` : '')}
+            : query.trim()
+              ? `${countLabel(filtered.length, 'result')} found · ${formatMoney(spent)} spent` +
+                (saved > 0 ? ` · ${formatMoney(saved)} saved` : '')
+              : `${countLabel(expenses.length, 'expense')} · ${formatMoney(spent)} spent` +
+                (saved > 0 ? ` · ${formatMoney(saved)} saved` : '')}
         </p>
       </header>
 
-      <CurrencyNote expenses={expenses} />
+      <SearchField
+        id="history-search"
+        label="Search expenses"
+        placeholder="Search note, category, account or amount"
+        value={query}
+        onChange={setQuery}
+      />
 
-      {groups.length > 0 && (
+      <CurrencyNote expenses={filtered} />
+
+      {groups.length > 0 && query.trim() === '' && (
         <>
           <div className="section-head">
             <h2>Spending by month</h2>
             <span>Last 6 months</span>
           </div>
-          <MonthChart expenses={expenses} onPickMonth={onPickMonth} />
+          <MonthChart expenses={filtered} onPickMonth={onPickMonth} />
         </>
       )}
 
       {groups.length === 0 ? (
         <section className="card empty">
-          <p>Add your first expense. It shows up here.</p>
-          <button type="button" className="btn primary" onClick={onAdd}>
-            Add an expense
-          </button>
+          <p>
+            {query.trim()
+              ? `No expenses match “${query.trim()}”.`
+              : 'Add your first expense. It shows up here.'}
+          </p>
+          {query.trim() ? (
+            <button type="button" className="btn" onClick={() => setQuery('')}>
+              Clear search
+            </button>
+          ) : (
+            <button type="button" className="btn primary" onClick={onAdd}>
+              Add an expense
+            </button>
+          )}
         </section>
       ) : (
         groups.map((group) => (

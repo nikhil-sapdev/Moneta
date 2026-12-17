@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { makeCategory, MAX_CATEGORY_LABEL } from '../lib/categories'
 import CurrencyOptions from '../components/CurrencyOptions'
+import SearchField from '../components/SearchField'
 import {
   currencySymbol,
   formatMoney,
@@ -35,6 +36,7 @@ type Props = {
   onDeleteCategory: (id: string) => void
   onImport: (state: AppState) => void
   onClear: () => void
+  onNotify: (message: string) => void
 }
 
 function syncText(cloud: CloudSync): string {
@@ -61,6 +63,7 @@ export default function SettingsView({
   onDeleteCategory,
   onImport,
   onClear,
+  onNotify,
 }: Props) {
   const currency = state.defaultCurrency
   const [budget, setBudget] = useState(
@@ -89,6 +92,7 @@ export default function SettingsView({
   )
   const fileRef = useRef<HTMLInputElement>(null)
   const [importMessage, setImportMessage] = useState('')
+  const [settingSearch, setSettingSearch] = useState('')
   const { configured: cloudConfigured, preload: preloadCloud } = cloud
 
   useEffect(() => {
@@ -127,6 +131,7 @@ export default function SettingsView({
     }
     setBudgetError('')
     onBudgetChange(paise)
+    onNotify('Monthly budget updated')
     setSaved(true)
     window.setTimeout(() => setSaved(false), 2000)
   }
@@ -144,6 +149,7 @@ export default function SettingsView({
     }
     setLimitsError('')
     onLimitsChange(next)
+    onNotify('Subcategory limits updated')
     setLimitsSaved(true)
     window.setTimeout(() => setLimitsSaved(false), 2000)
   }
@@ -166,6 +172,7 @@ export default function SettingsView({
     }
     setCategoryError('')
     onAddCategory(makeCategory(label, newEmoji.trim(), state.categories))
+    onNotify('Category added')
     setNewLabel('')
     setNewEmoji('')
     setCategoryOk('Category added.')
@@ -207,6 +214,7 @@ export default function SettingsView({
       label,
       emoji: editEmoji.trim() || selected.emoji,
     })
+    onNotify('Category updated')
     setCategoryOk('Category saved.')
     window.setTimeout(() => setCategoryOk(''), 2000)
   }
@@ -219,6 +227,7 @@ export default function SettingsView({
       )
     ) {
       onDeleteCategory(selected.id)
+      onNotify('Category deleted')
       setSelectedId('')
       setEditLabel('')
       setEditEmoji('')
@@ -232,7 +241,10 @@ export default function SettingsView({
     if (!installEvent) return
     await installEvent.prompt()
     const choice = await installEvent.userChoice
-    if (choice.outcome === 'accepted') setInstalled(true)
+    if (choice.outcome === 'accepted') {
+      setInstalled(true)
+      onNotify('Moneta installed')
+    }
     setInstallEvent(null)
   }
 
@@ -255,6 +267,7 @@ export default function SettingsView({
         return
       }
       onImport(next)
+      onNotify('Backup imported')
       setBudget(toInputAmount(next.monthlyBudgetPaise, next.defaultCurrency))
       setLimits({
         need: toInputAmount(next.bucketLimits.need, next.defaultCurrency),
@@ -278,8 +291,32 @@ export default function SettingsView({
       )
     ) {
       onClear()
+      onNotify('All expense data deleted')
     }
   }
+
+  const normalizedSearch = settingSearch.trim().toLowerCase()
+  const matches = (...terms: string[]) =>
+    normalizedSearch === '' ||
+    terms.some((term) => term.toLowerCase().includes(normalizedSearch))
+  const showCurrency = matches(
+    'default currency currency exchange rates money',
+  )
+  const showBudget = matches('monthly budget spending money')
+  const showLimits = matches('sub category limits need want savings')
+  const showCategories = matches('categories category emoji add edit delete')
+  const showApp = matches('app install status online offline device')
+  const showCloud = cloud.configured && matches('cloud sync sign in backup google account')
+  const showData = matches('your data export import backup restore delete')
+  const hasMatches = [
+    showCurrency,
+    showBudget,
+    showLimits,
+    showCategories,
+    showApp,
+    showCloud,
+    showData,
+  ].some(Boolean)
 
   return (
     <div className="view">
@@ -295,6 +332,29 @@ export default function SettingsView({
         </p>
       </header>
 
+      <SearchField
+        id="settings-search"
+        label="Search settings"
+        placeholder="Search currency, budget, categories, backup…"
+        value={settingSearch}
+        onChange={setSettingSearch}
+      />
+
+      {!hasMatches && (
+        <section className="card empty">
+          <p>No settings match “{settingSearch.trim()}”.</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setSettingSearch('')}
+          >
+            Clear search
+          </button>
+        </section>
+      )}
+
+      {showCurrency && (
+        <>
       <div className="section-head">
         <h2>Default currency</h2>
       </div>
@@ -328,7 +388,11 @@ export default function SettingsView({
           .
         </p>
       </section>
+        </>
+      )}
 
+      {showBudget && (
+        <>
       <div className="section-head">
         <h2>Monthly budget</h2>
       </div>
@@ -360,7 +424,11 @@ export default function SettingsView({
           The budget resets each calendar month. Spending stays in your history.
         </p>
       </section>
+        </>
+      )}
 
+      {showLimits && (
+        <>
       <div className="section-head">
         <h2>Sub category limits</h2>
       </div>
@@ -400,7 +468,11 @@ export default function SettingsView({
           Savings is a goal to reach, not spending.
         </p>
       </section>
+        </>
+      )}
 
+      {showCategories && (
+        <>
       <div className="section-head">
         <h2>Categories</h2>
         <span>
@@ -519,7 +591,11 @@ export default function SettingsView({
           another category.
         </p>
       </section>
+        </>
+      )}
 
+      {showApp && (
+        <>
       <div className="section-head">
         <h2>App</h2>
       </div>
@@ -562,8 +638,10 @@ export default function SettingsView({
           </div>
         </div>
       </section>
+        </>
+      )}
 
-      {cloud.configured && (
+      {showCloud && cloud.configured && (
         <>
           <div className="section-head">
             <h2>Cloud sync</h2>
@@ -580,7 +658,10 @@ export default function SettingsView({
                     type="button"
                     className="btn"
                     disabled={cloud.status === 'syncing'}
-                    onClick={cloud.syncNow}
+                    onClick={() => {
+                      cloud.syncNow()
+                      onNotify('Cloud sync started')
+                    }}
                   >
                     Sync now
                   </button>
@@ -620,6 +701,8 @@ export default function SettingsView({
         </>
       )}
 
+      {showData && (
+        <>
       <div className="section-head">
         <h2>Your data</h2>
       </div>
@@ -632,7 +715,10 @@ export default function SettingsView({
           <button
             type="button"
             className="btn"
-            onClick={() => exportState(state)}
+            onClick={() => {
+              exportState(state)
+              onNotify('Backup exported')
+            }}
           >
             Export
           </button>
@@ -665,12 +751,14 @@ export default function SettingsView({
           </button>
         </div>
       </section>
+        </>
+      )}
 
-      <p className="footnote">
+      {!normalizedSearch && <p className="footnote">
         Moneta keeps everything in this browser. Clearing browser data or
         uninstalling the app removes your expenses unless cloud sync is on.
         Export a backup to keep them safe.
-      </p>
+      </p>}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { currentMonthKey } from './lib/format'
 import { replacementCategory, setCategoryList } from './lib/categories'
 import { priceExpenses, rescale, setDefaultCurrency } from './lib/currency'
@@ -75,6 +75,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [month, setMonth] = useState(currentMonthKey)
   const [sheet, setSheet] = useState<{ expense: Expense | null } | null>(null)
+  const [toast, setToast] = useState('')
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [updateVersion, setUpdateVersion] = useState<string | null>(
     pendingVersion,
   )
@@ -98,6 +100,19 @@ export default function App() {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+    },
+    [],
+  )
+
+  function notify(message: string) {
+    setToast(message)
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(''), 2200)
+  }
 
   function addCategory(category: Category) {
     setState((current) => ({
@@ -137,6 +152,8 @@ export default function App() {
   }
 
   function changeDefaultCurrency(code: string) {
+    if (code === state.defaultCurrency) return
+    notify('Default currency updated')
     setState((current) => {
       if (current.defaultCurrency === code) return current
       const from = current.defaultCurrency
@@ -159,11 +176,13 @@ export default function App() {
   }
 
   function saveExpense(expense: Expense) {
+    const exists = state.expenses.some((item) => item.id === expense.id)
+    notify(exists ? 'Expense updated' : 'Expense added')
     setState((current) => {
-      const exists = current.expenses.some((e) => e.id === expense.id)
+      const existing = current.expenses.some((e) => e.id === expense.id)
       return {
         ...current,
-        expenses: exists
+        expenses: existing
           ? current.expenses.map((e) => (e.id === expense.id ? expense : e))
           : [...current.expenses, expense],
       }
@@ -173,6 +192,7 @@ export default function App() {
   }
 
   function deleteExpense(id: string) {
+    notify('Expense deleted')
     setState((current) => ({
       ...current,
       expenses: current.expenses.filter((e) => e.id !== id),
@@ -197,6 +217,7 @@ export default function App() {
       {tab === 'history' && (
         <History
           expenses={priced}
+          accounts={state.accounts}
           onEdit={(expense) => setSheet({ expense })}
           onAdd={() => setSheet({ expense: null })}
           onPickMonth={(next) => {
@@ -210,20 +231,22 @@ export default function App() {
         <Accounts
           accounts={state.accounts}
           expenses={priced}
-          onAdd={(account) =>
+          onAdd={(account) => {
             setState((current) => ({
               ...current,
               accounts: [...current.accounts, account],
             }))
-          }
-          onUpdate={(account) =>
+            notify('Account added')
+          }}
+          onUpdate={(account) => {
             setState((current) => ({
               ...current,
               accounts: current.accounts.map((item) =>
                 item.id === account.id ? account : item,
               ),
             }))
-          }
+            notify('Account updated')
+          }}
         />
       )}
 
@@ -231,10 +254,11 @@ export default function App() {
         <SettingsView
           state={state}
           cloud={cloud}
+          onNotify={notify}
           onDefaultCurrencyChange={changeDefaultCurrency}
-          onBudgetChange={(paise) =>
+          onBudgetChange={(paise) => {
             setState((current) => ({ ...current, monthlyBudgetPaise: paise }))
-          }
+          }}
           onLimitsChange={(limits) =>
             setState((current) => ({ ...current, bucketLimits: limits }))
           }
@@ -299,6 +323,15 @@ export default function App() {
       >
         <span aria-hidden="true">+</span>
       </button>
+
+      <div className={`toast${toast ? ' show' : ''}`} role="status" aria-live="polite">
+        {toast && (
+          <>
+            <span className="toast-check" aria-hidden="true">✓</span>
+            {toast}
+          </>
+        )}
+      </div>
 
       {updateVersion && (
         <UpdateNotice
