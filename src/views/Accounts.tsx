@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import CurrencyOptions from '../components/CurrencyOptions'
 import {
   baseOf,
   formatMoney,
   getDefaultCurrency,
   type Priced,
+  parseAmount,
+  toInputAmount,
 } from '../lib/currency'
 import { currentMonthKey, monthLabel } from '../lib/format'
 import {
@@ -19,6 +22,7 @@ const MAX_ACCOUNT_NAME = 40
 type Props = {
   accounts: Account[]
   expenses: Priced[]
+  defaultCurrency: string
   onAdd: (account: Account) => void
   onUpdate: (account: Account) => void
 }
@@ -28,12 +32,15 @@ type FormMode = { account: Account | null }
 export default function Accounts({
   accounts,
   expenses,
+  defaultCurrency,
   onAdd,
   onUpdate,
 }: Props) {
   const [formMode, setFormMode] = useState<FormMode | null>(null)
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('checking')
+  const [balance, setBalance] = useState('0')
+  const [balanceCurrency, setBalanceCurrency] = useState(defaultCurrency)
   const [error, setError] = useState('')
   const month = currentMonthKey()
   const currency = getDefaultCurrency()
@@ -67,6 +74,8 @@ export default function Accounts({
   function openAdd() {
     setName('')
     setType('checking')
+    setBalance('0')
+    setBalanceCurrency(defaultCurrency)
     setError('')
     setFormMode({ account: null })
   }
@@ -74,6 +83,8 @@ export default function Accounts({
   function openEdit(account: Account) {
     setName(account.name)
     setType(account.type)
+    setBalance(toInputAmount(account.balancePaise, account.currency))
+    setBalanceCurrency(account.currency)
     setError('')
     setFormMode({ account })
   }
@@ -83,6 +94,14 @@ export default function Accounts({
     const trimmed = name.trim()
     if (!trimmed) {
       setError('Enter an account name.')
+      return
+    }
+    const openingBalance =
+      balance.trim() === '' || Number(balance.replace(',', '.')) === 0
+        ? 0
+        : parseAmount(balance, balanceCurrency)
+    if (openingBalance === null) {
+      setError('Enter a valid starting balance.')
       return
     }
     if (
@@ -97,9 +116,21 @@ export default function Accounts({
     }
 
     if (formMode?.account) {
-      onUpdate({ ...formMode.account, name: trimmed, type })
+      onUpdate({
+        ...formMode.account,
+        name: trimmed,
+        type,
+        balancePaise: openingBalance,
+        currency: balanceCurrency,
+      })
     } else {
-      onAdd({ id: crypto.randomUUID(), name: trimmed, type })
+      onAdd({
+        id: crypto.randomUUID(),
+        name: trimmed,
+        type,
+        balancePaise: openingBalance,
+        currency: balanceCurrency,
+      })
     }
     setFormMode(null)
   }
@@ -138,6 +169,8 @@ export default function Accounts({
                 <span className="account-type">
                   {kind.label} · {total.count}{' '}
                   {total.count === 1 ? 'expense' : 'expenses'} this month
+                  <br />
+                  Starting balance: {formatMoney(account.balancePaise, account.currency)}
                 </span>
               </span>
               <span className="account-total">
@@ -214,6 +247,37 @@ export default function Accounts({
                 </option>
               ))}
             </select>
+            <div className="field-row recurring-fields">
+              <div>
+                <label className="field-label" htmlFor="account-balance-currency">
+                  Balance currency
+                </label>
+                <select
+                  id="account-balance-currency"
+                  className="input"
+                  value={balanceCurrency}
+                  onChange={(event) => setBalanceCurrency(event.target.value)}
+                >
+                  <CurrencyOptions />
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="account-opening-balance">
+                  Starting balance
+                </label>
+                <input
+                  id="account-opening-balance"
+                  className="input"
+                  inputMode="decimal"
+                  value={balance}
+                  onChange={(event) => setBalance(event.target.value)}
+                />
+              </div>
+            </div>
+            <p className="hint">
+              For a credit card, enter the amount owed. Opening balances are
+              used to estimate net worth.
+            </p>
             {error && <p className="form-error">{error}</p>}
             <div className="account-form-actions">
               <button

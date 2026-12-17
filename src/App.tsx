@@ -3,13 +3,16 @@ import { currentMonthKey } from './lib/format'
 import { replacementCategory, setCategoryList } from './lib/categories'
 import { priceExpenses, rescale, setDefaultCurrency } from './lib/currency'
 import { useRates } from './lib/rates'
+import { recurringExpenses } from './lib/recurring'
+import { todayISO } from './lib/format'
 import { loadState, saveState } from './lib/storage'
 import { useCloudSync } from './lib/useCloudSync'
 import { markVersionSeen, pendingVersion } from './lib/update'
-import { type AppState, type Category, type Expense } from './types'
+import { type AppState, type Category, type Expense, type RecurringPayment } from './types'
 import UpdateNotice from './components/UpdateNotice'
 import Accounts from './views/Accounts'
 import ExpenseSheet from './views/ExpenseSheet'
+import RecurringSheet from './views/RecurringSheet'
 import History from './views/History'
 import Home from './views/Home'
 import SettingsView from './views/SettingsView'
@@ -59,13 +62,13 @@ function AccountIcon() {
 function SettingsIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.8" />
       <path
-        d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"
+        d="M10 2.6h4l.5 2 1.5.8 2-.6 2 3.4-1.5 1.4v1.7l1.5 1.4-2 3.5-2-.7-1.5.9-.5 2h-4l-.5-2-1.5-.9-2 .7-2-3.5 1.5-1.4V9.6L4 8.2l2-3.4 2 .6 1.5-.8.5-2Z"
         stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
       />
+      <circle cx="12" cy="11" r="3.1" stroke="currentColor" strokeWidth="1.7" />
     </svg>
   )
 }
@@ -75,6 +78,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [month, setMonth] = useState(currentMonthKey)
   const [sheet, setSheet] = useState<{ expense: Expense | null } | null>(null)
+  const [recurringSheet, setRecurringSheet] = useState<{
+    payment: RecurringPayment | null
+  } | null>(null)
   const [toast, setToast] = useState('')
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [updateVersion, setUpdateVersion] = useState<string | null>(
@@ -89,9 +95,16 @@ export default function App() {
       (payment) => payment.currency !== state.defaultCurrency,
     )
   const rates = useRates(hasOtherCurrency)
+  const recordedExpenses = useMemo(
+    () => [
+      ...state.expenses,
+      ...recurringExpenses(state.recurringPayments, todayISO()),
+    ],
+    [state.expenses, state.recurringPayments],
+  )
   const priced = useMemo(
-    () => priceExpenses(state.expenses, state.defaultCurrency, rates),
-    [state.expenses, state.defaultCurrency, rates],
+    () => priceExpenses(recordedExpenses, state.defaultCurrency, rates),
+    [recordedExpenses, state.defaultCurrency, rates],
   )
 
   // Children read categories and the currency while they render, so this
@@ -191,6 +204,44 @@ export default function App() {
     })
   }
 
+  function saveRecurring(payment: RecurringPayment) {
+    const exists = state.recurringPayments.some(
+      (item) => item.id === payment.id,
+    )
+    setState((current) => ({
+      ...current,
+      recurringPayments: exists
+        ? current.recurringPayments.map((item) =>
+            item.id === payment.id ? payment : item,
+          )
+        : [...current.recurringPayments, payment],
+    }))
+    notify(exists ? 'Recurring payment updated' : 'Recurring payment added')
+    setRecurringSheet(null)
+  }
+
+  function deleteRecurring(id: string) {
+    setState((current) => ({
+      ...current,
+      recurringPayments: current.recurringPayments.filter(
+        (payment) => payment.id !== id,
+      ),
+    }))
+    notify('Recurring payment deleted')
+    setRecurringSheet(null)
+  }
+
+  function editExpense(expense: Expense) {
+    if (expense.recurringPaymentId) {
+      const payment = state.recurringPayments.find(
+        (item) => item.id === expense.recurringPaymentId,
+      )
+      if (payment) setRecurringSheet({ payment })
+      return
+    }
+    setSheet({ expense })
+  }
+
   function closeUpdateNotice() {
     if (updateVersion) markVersionSeen(updateVersion)
     setUpdateVersion(null)
@@ -234,33 +285,10 @@ export default function App() {
           defaultCurrency={state.defaultCurrency}
           rates={rates}
           onMonthChange={setMonth}
-          onEdit={(expense) => setSheet({ expense })}
+          onEdit={editExpense}
           onAdd={() => setSheet({ expense: null })}
-          onSaveRecurring={(payment) => {
-            const exists = state.recurringPayments.some(
-              (item) => item.id === payment.id,
-            )
-            setState((current) => ({
-              ...current,
-              recurringPayments: exists
-                ? current.recurringPayments.map((item) =>
-                    item.id === payment.id ? payment : item,
-                  )
-                : [...current.recurringPayments, payment],
-            }))
-            notify(
-              exists ? 'Recurring payment updated' : 'Recurring payment added',
-            )
-          }}
-          onDeleteRecurring={(id) => {
-            setState((current) => ({
-              ...current,
-              recurringPayments: current.recurringPayments.filter(
-                (payment) => payment.id !== id,
-              ),
-            }))
-            notify('Recurring payment deleted')
-          }}
+          onSaveRecurring={saveRecurring}
+          onDeleteRecurring={deleteRecurring}
         />
       )}
 
@@ -268,7 +296,7 @@ export default function App() {
         <History
           expenses={priced}
           accounts={state.accounts}
-          onEdit={(expense) => setSheet({ expense })}
+          onEdit={editExpense}
           onAdd={() => setSheet({ expense: null })}
           onPickMonth={(next) => {
             setMonth(next)
@@ -281,6 +309,7 @@ export default function App() {
         <Accounts
           accounts={state.accounts}
           expenses={priced}
+          defaultCurrency={state.defaultCurrency}
           onAdd={(account) => {
             setState((current) => ({
               ...current,
@@ -392,6 +421,17 @@ export default function App() {
         <UpdateNotice
           version={updateVersion}
           onClose={closeUpdateNotice}
+        />
+      )}
+
+      {recurringSheet && (
+        <RecurringSheet
+          payment={recurringSheet.payment}
+          defaultCurrency={state.defaultCurrency}
+          accounts={state.accounts}
+          onClose={() => setRecurringSheet(null)}
+          onSave={saveRecurring}
+          onDelete={deleteRecurring}
         />
       )}
 

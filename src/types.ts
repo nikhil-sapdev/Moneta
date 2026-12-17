@@ -26,6 +26,9 @@ export type Account = {
   id: string
   name: string
   type: AccountType
+  /** Starting balance in this account's currency; credit cards store the amount owed. */
+  balancePaise: number
+  currency: string
 }
 
 export const ACCOUNT_TYPES: { id: AccountType; label: string; icon: string }[] = [
@@ -37,7 +40,7 @@ export const ACCOUNT_TYPES: { id: AccountType; label: string; icon: string }[] =
 ]
 
 export const DEFAULT_ACCOUNTS: Account[] = [
-  { id: 'cash', name: 'Cash & wallet', type: 'cash' },
+  { id: 'cash', name: 'Cash & wallet', type: 'cash', balancePaise: 0, currency: 'INR' },
 ]
 
 export function accountTypeOf(id: AccountType) {
@@ -81,8 +84,9 @@ export type Expense = {
   createdAt: number
   /** Last edit time. Cloud sync uses it to pick the newer copy. */
   updatedAt?: number
+  /** Set on virtual rows generated from a recurring payment. */
+  recurringPaymentId?: string
 }
-
 
 export type RecurringPayment = {
   id: string

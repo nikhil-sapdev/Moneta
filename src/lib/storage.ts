@@ -36,7 +36,7 @@ const ACCOUNT_TYPES = new Set<string>([
   'other',
 ])
 
-function cleanAccounts(value: unknown): Account[] {
+function cleanAccounts(value: unknown, fallbackCurrency: string): Account[] {
   const accounts: Account[] = []
   const seen = new Set<string>()
   for (const raw of Array.isArray(value) ? value : []) {
@@ -45,11 +45,21 @@ function cleanAccounts(value: unknown): Account[] {
     const id = typeof item.id === 'string' ? item.id.trim() : ''
     const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : ''
     const type = String(item.type)
+    const balance = Number(item.balancePaise)
     if (!id || !name || seen.has(id) || !ACCOUNT_TYPES.has(type)) continue
     seen.add(id)
-    accounts.push({ id, name, type: type as AccountType })
+    accounts.push({
+      id,
+      name,
+      type: type as AccountType,
+      balancePaise:
+        Number.isFinite(balance) && balance >= 0 ? Math.round(balance) : 0,
+      currency: isCurrency(item.currency) ? item.currency : fallbackCurrency,
+    })
   }
-  return accounts.length > 0 ? accounts : [...DEFAULT_ACCOUNTS]
+  return accounts.length > 0
+    ? accounts
+    : DEFAULT_ACCOUNTS.map((account) => ({ ...account, currency: fallbackCurrency }))
 }
 
 function cleanCategory(value: unknown): Category | null {
@@ -219,12 +229,12 @@ export function normalizeState(value: unknown): AppState | null {
   const categories = cleanCategories(data.categories)
   const categoryIds = new Set<string>(categories.map((c) => c.id))
   const fallbackId = categories[0].id
-  const accounts = cleanAccounts(data.accounts)
-  const accountIds = new Set(accounts.map((account) => account.id))
   // Data saved before multi-currency support was all in rupees.
   const defaultCurrency = isCurrency(data.defaultCurrency)
     ? data.defaultCurrency
     : LEGACY_CURRENCY
+  const accounts = cleanAccounts(data.accounts, defaultCurrency)
+  const accountIds = new Set(accounts.map((account) => account.id))
   const defaults = defaultBudgetsFor(defaultCurrency)
   const recurringPayments = cleanRecurringPayments(
     data.recurringPayments,
@@ -279,7 +289,15 @@ export function normalizeState(value: unknown): AppState | null {
 /** First run: pick a currency from the browser language and matching limits. */
 function newUserState(): AppState {
   const defaultCurrency = guessCurrency()
-  return { ...DEFAULT_STATE, defaultCurrency, ...defaultBudgetsFor(defaultCurrency) }
+  return {
+    ...DEFAULT_STATE,
+    defaultCurrency,
+    accounts: DEFAULT_ACCOUNTS.map((account) => ({
+      ...account,
+      currency: defaultCurrency,
+    })),
+    ...defaultBudgetsFor(defaultCurrency),
+  }
 }
 
 export function loadState(): AppState {

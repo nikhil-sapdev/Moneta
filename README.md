@@ -27,8 +27,11 @@ The screenshots use made-up sample data.
   and other currencies are converted at recent exchange rates.
 - **Quick expense entry**: add an amount, category, date and note, and edit or
   delete it later.
-- **Recurring payments**: keep monthly bills and debt payments, see the next
-  and past occurrences, and spot each payment's end date on a payoff timeline.
+- **Recurring payments**: keep monthly bills and debt payments, see past and
+  upcoming occurrences, and spot each payment's end date on a payoff timeline.
+  Due recurring payments are included in monthly spending and History.
+- **Estimated net worth**: compare account starting balances and savings with
+  all spending, including recurring payments, in the Overview tab.
 - **Appearance**: choose Light, Dark or System mode in Settings.
 - **Monthly budget**: set a budget and see how much is left, or how far over
   you are.

@@ -13,8 +13,10 @@ export default function ExpenseRow({ expense, showDate, onClick }: Props) {
   const category = categoryOf(expense.category)
   const title = expense.note || category.label
   const sub = showDate
-    ? formatDay(expense.date)
-    : `${category.label} · ${formatDay(expense.date)}`
+    ? `${formatDay(expense.date)}${expense.recurringPaymentId ? ' · Recurring' : ''}`
+    : `${category.label} · ${formatDay(expense.date)}${
+        expense.recurringPaymentId ? ' · Recurring' : ''
+      }`
 
   return (
     <button

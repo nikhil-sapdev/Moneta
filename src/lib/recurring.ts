@@ -1,5 +1,5 @@
 import { addMonths } from './format'
-import type { RecurringPayment } from '../types'
+import type { Expense, RecurringPayment } from '../types'
 
 export type PaymentOccurrence = {
   payment: RecurringPayment
@@ -65,4 +65,38 @@ export function paymentProgress(payment: RecurringPayment, today: string): {
   const total = Math.max(1, endMonth - startMonth + 1)
   const elapsed = Math.max(0, Math.min(total, currentMonth - startMonth + 1))
   return { elapsed, total, percent: Math.round((elapsed / total) * 100) }
+}
+
+
+/** Virtual expense records for payments due on or before today. */
+export function recurringExpenses(
+  payments: RecurringPayment[],
+  today: string,
+): Expense[] {
+  const expenses: Expense[] = []
+  for (const payment of payments) {
+    let month = monthKey(payment.startDate)
+    const last = payment.endDate
+      ? monthKey(payment.endDate) < today.slice(0, 7)
+        ? monthKey(payment.endDate)
+        : today.slice(0, 7)
+      : today.slice(0, 7)
+    for (; compareMonth(month, last) <= 0; month = addMonths(month, 1)) {
+      const date = occurrenceDate(payment, month)
+      if (!date || date > today) continue
+      expenses.push({
+        id: `recurring:${payment.id}:${date}`,
+        amountPaise: payment.amountPaise,
+        currency: payment.currency,
+        accountId: payment.accountId,
+        category: payment.category,
+        bucket: payment.bucket,
+        date,
+        note: payment.name,
+        createdAt: Date.parse(`${date}T12:00:00`),
+        recurringPaymentId: payment.id,
+      })
+    }
+  }
+  return expenses
 }

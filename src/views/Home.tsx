@@ -3,7 +3,7 @@ import CurrencyNote from '../components/CurrencyNote'
 import ExpenseRow from '../components/ExpenseRow'
 import type { Rates } from '../lib/rates'
 import RecurringView from './RecurringView'
-import { baseOf, formatMoney, type Priced } from '../lib/currency'
+import { baseOf, convertMinor, formatMoney, type Priced } from '../lib/currency'
 import { APP_VERSION } from '../lib/version'
 import {
   addMonths,
@@ -97,6 +97,38 @@ export default function Home({
 
   const recent = monthExpenses.slice(0, 5)
   const isFuture = month >= currentMonthKey()
+  const allSpending = expenses
+    .filter((expense) => expense.bucket !== 'savings')
+    .reduce((sum, expense) => sum + baseOf(expense), 0)
+  const allSavings = expenses
+    .filter((expense) => expense.bucket === 'savings')
+    .reduce((sum, expense) => sum + baseOf(expense), 0)
+  const convertedBalances = accounts
+    .filter((account) => account.balancePaise > 0)
+    .map((account) => ({
+      account,
+      amount: convertMinor(
+        account.balancePaise,
+        account.currency,
+        defaultCurrency,
+        rates,
+      ),
+    }))
+  const missingBalanceRate = convertedBalances.some(
+    ({ amount }) => amount === null,
+  )
+  const openingBalances = convertedBalances.reduce(
+    (sum, { account, amount }) =>
+      sum +
+      (amount === null
+        ? 0
+        : account.type === 'credit'
+          ? -amount
+          : amount),
+    0,
+  )
+  const netWorth = openingBalances + allSavings - allSpending
+  const hasOpeningBalances = accounts.some((account) => account.balancePaise > 0)
 
   return (
     <div className="view">
@@ -170,6 +202,31 @@ export default function Home({
           </span>
         </div>
       </section>
+
+          <section className="card pad net-worth-card">
+            <div className="net-worth-head">
+              <div>
+                <p className="budget-label">Estimated net worth</p>
+                <p className="net-worth-amount">{formatMoney(netWorth)}</p>
+              </div>
+              <span className="net-worth-chip">All time</span>
+            </div>
+            <div className="net-worth-breakdown">
+              <span>Balances {formatMoney(openingBalances)}</span>
+              <span>+ Saved {formatMoney(allSavings)}</span>
+              <span>− Spent {formatMoney(allSpending)}</span>
+            </div>
+            {!hasOpeningBalances && (
+              <p className="net-worth-hint">
+                Add opening balances in Accounts for a more accurate estimate.
+              </p>
+            )}
+            {missingBalanceRate && (
+              <p className="net-worth-hint">
+                Some account balances need an exchange rate before they can be counted.
+              </p>
+            )}
+          </section>
 
       <CurrencyNote expenses={monthExpenses} />
 
