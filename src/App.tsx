@@ -336,10 +336,6 @@ export default function App() {
           accounts={state.accounts}
           onEdit={editExpense}
           onAdd={() => setSheet({ expense: null })}
-          onPickMonth={(next) => {
-            setMonth(next)
-            setTab('home')
-          }}
         />
       )}
 

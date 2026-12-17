@@ -6,7 +6,8 @@ import MonthChart from '../components/MonthChart'
 import CurrencyNote from '../components/CurrencyNote'
 import { baseOf, formatMoney, type Priced } from '../lib/currency'
 import { categoryOf } from '../lib/categories'
-import { countLabel, monthLabel } from '../lib/format'
+import MonthPicker from '../components/MonthPicker'
+import { addMonths, countLabel, currentMonthKey, monthLabel } from '../lib/format'
 import { APP_VERSION } from '../lib/version'
 import type { Account, Expense } from '../types'
 
@@ -15,7 +16,6 @@ type Props = {
   accounts: Account[]
   onEdit: (expense: Expense) => void
   onAdd: () => void
-  onPickMonth: (month: string) => void
 }
 
 type Group = {
@@ -31,10 +31,10 @@ export default function History({
   accounts,
   onEdit,
   onAdd,
-  onPickMonth,
 }: Props) {
   const [query, setQuery] = useState('')
   const [pieMonth, setPieMonth] = useState('')
+  const [pickingMonth, setPickingMonth] = useState(false)
   const accountNames = useMemo(
     () => new Map(accounts.map((account) => [account.id, account.name])),
     [accounts],
@@ -84,13 +84,19 @@ export default function History({
   const spent = groups.reduce((sum, g) => sum + g.spent, 0)
   const saved = groups.reduce((sum, g) => sum + g.saved, 0)
   const income = groups.reduce((sum, g) => sum + g.income, 0)
-  const foundPieIndex = groups.findIndex((group) => group.month === pieMonth)
-  const pieIndex = foundPieIndex >= 0 ? foundPieIndex : 0
-  const pieGroup = groups[pieIndex]
+  const selectedMonth = pieMonth || groups[0]?.month || currentMonthKey()
+  const actualPieGroup = groups.find((group) => group.month === selectedMonth)
+  const pieGroup: Group = actualPieGroup ?? {
+    month: selectedMonth,
+    spent: 0,
+    saved: 0,
+    income: 0,
+    items: [],
+  }
   const visibleGroups = query.trim()
     ? groups
-    : pieGroup
-      ? [pieGroup]
+    : actualPieGroup
+      ? [actualPieGroup]
       : []
 
   return (
@@ -130,32 +136,36 @@ export default function History({
             <h2>Spending by month</h2>
             <span>Last 6 months</span>
           </div>
-          <MonthChart expenses={filtered} onPickMonth={onPickMonth} />
+          <MonthChart expenses={filtered} onPickMonth={setPieMonth} />
         </>
       )}
 
-      {query.trim() === '' && pieGroup && (
+      {query.trim() === '' && (
         <>
           <div className="pie-month-nav" aria-label="Pie chart month">
             <button
               type="button"
               className="month-btn"
               aria-label="Previous month in pie chart"
-              disabled={pieIndex >= groups.length - 1}
-              onClick={() => setPieMonth(groups[pieIndex + 1].month)}
+              onClick={() => setPieMonth(addMonths(selectedMonth, -1))}
             >
               ‹
             </button>
-            <div>
+            <button
+              type="button"
+              className="pie-month-title"
+              aria-label={`Choose month, currently ${monthLabel(selectedMonth)}`}
+              onClick={() => setPickingMonth(true)}
+            >
               <span>Subcategory breakdown</span>
-              <strong>{monthLabel(pieGroup.month)}</strong>
-            </div>
+              <strong>{monthLabel(selectedMonth)}</strong>
+            </button>
             <button
               type="button"
               className="month-btn"
               aria-label="Next month in pie chart"
-              disabled={pieIndex <= 0}
-              onClick={() => setPieMonth(groups[pieIndex - 1].month)}
+              disabled={selectedMonth >= currentMonthKey()}
+              onClick={() => setPieMonth(addMonths(selectedMonth, 1))}
             >
               ›
             </button>
@@ -170,12 +180,12 @@ export default function History({
         </>
       )}
 
-      {groups.length === 0 ? (
+      {visibleGroups.length === 0 ? (
         <section className="card empty">
           <p>
             {query.trim()
               ? `No expenses match “${query.trim()}”.`
-              : 'Add your first expense. It shows up here.'}
+              : `No records in ${monthLabel(selectedMonth)}.`}
           </p>
           {query.trim() ? (
             <button type="button" className="btn" onClick={() => setQuery('')}>
@@ -209,6 +219,14 @@ export default function History({
             </div>
           </section>
         ))
+      )}
+      {pickingMonth && (
+        <MonthPicker
+          value={selectedMonth}
+          max={currentMonthKey()}
+          onChange={setPieMonth}
+          onClose={() => setPickingMonth(false)}
+        />
       )}
     </div>
   )

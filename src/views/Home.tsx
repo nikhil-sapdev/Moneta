@@ -3,6 +3,7 @@ import CurrencyNote from '../components/CurrencyNote'
 import ExpenseRow from '../components/ExpenseRow'
 import type { Rates } from '../lib/rates'
 import RecurringView from './RecurringView'
+import MonthPicker from '../components/MonthPicker'
 import { baseOf, convertMinor, formatMoney, type Priced } from '../lib/currency'
 import { APP_VERSION } from '../lib/version'
 import {
@@ -53,6 +54,7 @@ export default function Home({
   onDeleteRecurring,
 }: Props) {
   const [homeTab, setHomeTab] = useState<'overview' | 'recurring'>('overview')
+  const [pickingMonth, setPickingMonth] = useState(false)
   const monthExpenses = useMemo(
     () =>
       expenses
@@ -162,7 +164,16 @@ export default function Home({
           >
             ‹
           </button>
-          <h1>{monthLabel(month)}</h1>
+          <h1>
+            <button
+              type="button"
+              className="month-title-btn"
+              aria-label={`Choose month, currently ${monthLabel(month)}`}
+              onClick={() => setPickingMonth(true)}
+            >
+              {monthLabel(month)}
+            </button>
+          </h1>
           <button
             type="button"
             className="month-btn"
@@ -368,6 +379,14 @@ export default function Home({
           rates={rates}
           onSave={onSaveRecurring}
           onDelete={onDeleteRecurring}
+        />
+      )}
+      {pickingMonth && (
+        <MonthPicker
+          value={month}
+          max={currentMonthKey()}
+          onChange={onMonthChange}
+          onClose={() => setPickingMonth(false)}
         />
       )}
     </div>
