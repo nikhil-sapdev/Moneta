@@ -1051,6 +1051,46 @@ p {
   color: var(--muted);
 }
 
+.record-pellets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.record-pellet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  opacity: 0.88;
+}
+
+.record-pellet i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.record-pellet.regular {
+  color: #788177;
+}
+
+.record-pellet.recurring {
+  color: #8a63d2;
+}
+
+:root[data-theme='dark'] .record-pellet.regular {
+  color: #aab4ab;
+}
+
 .expense-amount {
   font-weight: 650;
   font-variant-numeric: tabular-nums;

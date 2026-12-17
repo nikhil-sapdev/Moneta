@@ -8,7 +8,7 @@ import {
   type PaymentOccurrence,
 } from '../lib/recurring'
 import type { Rates } from '../lib/rates'
-import type { Account, RecurringPayment } from '../types'
+import { bucketOf, type Account, type RecurringPayment } from '../types'
 import RecurringSheet from './RecurringSheet'
 
 type Props = {
@@ -74,6 +74,7 @@ export default function RecurringView({
   function renderOccurrence(item: PaymentOccurrence) {
     const { payment } = item
     const category = categoryOf(payment.category)
+    const bucket = bucketOf(payment.bucket)
     const base = convertMinor(
       payment.amountPaise,
       payment.currency,
@@ -95,6 +96,16 @@ export default function RecurringView({
           <span className="expense-sub">
             {formatDay(item.date)} · {occurrenceLabel(item.date, today)} ·{' '}
             {accountNames.get(payment.accountId) ?? 'Account'}
+          </span>
+          <span className="record-pellets">
+            <span
+              className="record-pellet"
+              style={{ color: payment.kind === 'income' ? '#16835a' : bucket.color }}
+            >
+              <i style={{ background: payment.kind === 'income' ? '#16835a' : bucket.color }} />
+              {payment.kind === 'income' ? 'Income' : bucket.label}
+            </span>
+            <span className="record-pellet recurring"><i />Recurring</span>
           </span>
         </span>
         <span className="recurring-amounts">
