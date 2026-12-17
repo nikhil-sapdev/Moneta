@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.0'
+export const APP_VERSION = '1.8.0'
 
 export type ReleaseNotes = {
   features: string[]
@@ -6,6 +6,19 @@ export type ReleaseNotes = {
 }
 
 const RELEASE_NOTES: Record<string, ReleaseNotes> = {
+  '1.8.0': {
+    features: [
+      'Account-to-account transfers, recorded balances and monthly transfer history.',
+      'One-off and recurring income, with dedicated income categories.',
+      'Recurring payments in Home and History, plus an estimated net-worth view.',
+      'Dark mode, direct month picking, richer searches and liquid-glass navigation.',
+    ],
+    fixes: [
+      'History charts and expense lists now follow the same selected month.',
+      'Savings is shown alongside Need and Want in allocation charts and limits.',
+      'New transaction type, subcategory and recurring-status color markers.',
+    ],
+  },
   '1.7.0': {
     features: [
       'Recurring payments with payoff timelines and monthly expense tracking.',

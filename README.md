@@ -1,6 +1,6 @@
 # Moneta
 
-Moneta is a small multi-currency expense tracker. It is a PWA, so you can
+Moneta is a small, local-first money tracker with optional cloud sync. It is a PWA, so you can
 install it on your phone or computer and it keeps working offline.
 
 Live app: <https://nikhil-sapdev.github.io/Moneta/>
@@ -9,13 +9,13 @@ Live app: <https://nikhil-sapdev.github.io/Moneta/>
 
 The screenshots use made-up sample data.
 
-| Home | Where it went | Add an expense |
+| Overview | Add income | Recurring payments |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="250" alt="Home with the monthly budget and Need/Want/Savings limits"> | <img src="docs/screenshots/home-recent.png" width="250" alt="Spending by category and recent expenses in different currencies"> | <img src="docs/screenshots/add-expense.png" width="250" alt="New expense sheet with a currency picker"> |
+| <img src="docs/screenshots/home.png" width="250" alt="Home overview with budget, income, accounts and net worth"> | <img src="docs/screenshots/add-income.png" width="250" alt="Income entry popup with account and currency selection"> | <img src="docs/screenshots/recurring.png" width="250" alt="Recurring payment and income payoff timeline"> |
 
-| History | Default currency and budget | Cloud sync and backup |
+| History | Accounts and transfers | Dark mode |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/history.png" width="250" alt="Spending by month and a subcategory chart"> | <img src="docs/screenshots/settings.png" width="250" alt="Settings with the default currency, budget and limits"> | <img src="docs/screenshots/settings-data.png" width="250" alt="Settings with cloud sync and backup"> |
+| <img src="docs/screenshots/history.png" width="250" alt="History with one month-controlled allocation chart"> | <img src="docs/screenshots/accounts-transfers.png" width="250" alt="Account balances and monthly transfer history"> | <img src="docs/screenshots/settings-dark.png" width="250" alt="Settings in dark mode with search and appearance controls"> |
 
 ## Features
 
@@ -29,8 +29,8 @@ The screenshots use made-up sample data.
   currency on any expense. New expenses start in your default currency.
   Totals, charts, your budget and limits are shown in the default currency,
   and other currencies are converted at recent exchange rates.
-- **Quick expense entry**: add an amount, category, date and note, and edit or
-  delete it later.
+- **Quick entries**: add an expense or income with an account, currency, category,
+  date and note, then edit or delete it later.
 - **Recurring payments**: keep monthly bills and debt payments, see past and
   upcoming occurrences, and spot each payment's end date on a payoff timeline.
   Due recurring payments are included in monthly spending and History.
