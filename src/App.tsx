@@ -8,16 +8,18 @@ import { todayISO } from './lib/format'
 import { loadState, saveState } from './lib/storage'
 import { useCloudSync } from './lib/useCloudSync'
 import { markVersionSeen, pendingVersion } from './lib/update'
+import { type ChatMessage } from './lib/ai'
 import { type AppState, type Category, type Expense, type RecurringPayment, type Transfer } from './types'
 import UpdateNotice from './components/UpdateNotice'
 import Accounts from './views/Accounts'
+import AssistantView from './views/AssistantView'
 import ExpenseSheet from './views/ExpenseSheet'
 import RecurringSheet from './views/RecurringSheet'
 import History from './views/History'
 import Home from './views/Home'
 import SettingsView from './views/SettingsView'
 
-type Tab = 'home' | 'history' | 'accounts' | 'settings'
+type Tab = 'home' | 'history' | 'accounts' | 'assistant' | 'settings'
 
 function HomeIcon() {
   return (
@@ -59,6 +61,25 @@ function AccountIcon() {
   )
 }
 
+function AssistantIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3.5l1.9 4.9 4.9 1.9-4.9 1.9L12 17.1l-1.9-4.9-4.9-1.9 4.9-1.9L12 3.5Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18.6 15.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 function SettingsIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -82,6 +103,8 @@ export default function App() {
     payment: RecurringPayment | null
   } | null>(null)
   const [toast, setToast] = useState('')
+  // The chat lives in memory only. Photos never enter this list.
+  const [chat, setChat] = useState<ChatMessage[]>([])
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [updateVersion, setUpdateVersion] = useState<string | null>(
     pendingVersion,
@@ -297,6 +320,20 @@ export default function App() {
     setSheet(null)
   }
 
+  function addAssistantExpenses(expenses: Expense[]) {
+    if (expenses.length === 0) return
+    setState((current) => ({
+      ...current,
+      expenses: [...current.expenses, ...expenses],
+    }))
+    setMonth(expenses[0].date.slice(0, 7))
+    notify(
+      expenses.length === 1
+        ? `${expenses[0].kind === 'income' ? 'Income' : 'Expense'} added`
+        : `${expenses.length} transactions added`,
+    )
+  }
+
   function deleteExpense(id: string) {
     notify(
       state.expenses.find((expense) => expense.id === id)?.kind === 'income'
@@ -367,6 +404,16 @@ export default function App() {
         />
       )}
 
+      {tab === 'assistant' && (
+        <AssistantView
+          state={state}
+          messages={chat}
+          onMessagesChange={setChat}
+          onAddExpenses={addAssistantExpenses}
+          onNotify={notify}
+        />
+      )}
+
       {tab === 'settings' && (
         <SettingsView
           state={state}
@@ -426,6 +473,15 @@ export default function App() {
         >
           <AccountIcon />
           Accounts
+        </button>
+        <button
+          type="button"
+          className={tab === 'assistant' ? 'active' : ''}
+          aria-current={tab === 'assistant' ? 'page' : undefined}
+          onClick={() => setTab('assistant')}
+        >
+          <AssistantIcon />
+          AI
         </button>
         <button
           type="button"

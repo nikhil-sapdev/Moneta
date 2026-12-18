@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.0'
+export const APP_VERSION = '1.9.0'
 
 export type ReleaseNotes = {
   features: string[]
@@ -6,6 +6,16 @@ export type ReleaseNotes = {
 }
 
 const RELEASE_NOTES: Record<string, ReleaseNotes> = {
+  '1.9.0': {
+    features: [
+      'New AI tab: connect Gemini, ChatGPT or OpenRouter and add expenses from chat text.',
+      'Send a receipt or payment photo. The AI reads it and the photo is removed after the reply.',
+      'Photos are sent only to the AI service. They are not saved to Firebase.',
+    ],
+    fixes: [
+      'The bottom bar now holds five tabs, with AI between Accounts and Settings.',
+    ],
+  },
   '1.8.0': {
     features: [
       'Account-to-account transfers, recorded balances and monthly transfer history.',

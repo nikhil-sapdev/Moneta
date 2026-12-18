@@ -1,0 +1,436 @@
+import { BUCKETS, type Account, type BucketId, type Category, type Expense, type TransactionKind } from '../types'
+import { categoryList } from './categories'
+import { fractionDigits, isCurrency } from './currency'
+import { todayISO } from './format'
+
+export type AiProviderId = 'gemini' | 'openai' | 'openrouter'
+
+export type AiProvider = {
+  id: AiProviderId
+  label: string
+  defaultModel: string
+  keyUrl: string
+  keyHint: string
+}
+
+export const AI_PROVIDERS: AiProvider[] = [
+  {
+    id: 'gemini',
+    label: 'Google Gemini (free key)',
+    defaultModel: 'gemini-2.5-flash',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    keyHint: 'Make a free key in Google AI Studio.',
+  },
+  {
+    id: 'openai',
+    label: 'ChatGPT (OpenAI key)',
+    defaultModel: 'gpt-4o-mini',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    keyHint: 'Uses an OpenAI API key. This is a paid service.',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter (free models)',
+    defaultModel: 'openrouter/free',
+    keyUrl: 'https://openrouter.ai/keys',
+    keyHint: 'Make a free key on OpenRouter. Free models have daily limits.',
+  },
+]
+
+export function providerOf(id: AiProviderId): AiProvider {
+  return AI_PROVIDERS.find((item) => item.id === id) ?? AI_PROVIDERS[0]
+}
+
+export type AiSettings = {
+  provider: AiProviderId
+  model: string
+  apiKey: string
+}
+
+/**
+ * The AI settings live in their own local storage key, not in the app state.
+ * So the API key and chat never go to Firestore with cloud sync.
+ */
+const SETTINGS_KEY = 'kharcha:ai-settings'
+
+export function loadAiSettings(): AiSettings | null {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY)
+    if (!raw) return null
+    const data = JSON.parse(raw) as Partial<AiSettings>
+    const provider = AI_PROVIDERS.find((item) => item.id === data.provider)
+    if (!provider) return null
+    const apiKey = typeof data.apiKey === 'string' ? data.apiKey.trim() : ''
+    if (!apiKey) return null
+    const model =
+      typeof data.model === 'string' && data.model.trim() !== ''
+        ? data.model.trim()
+        : provider.defaultModel
+    return { provider: provider.id, model, apiKey }
+  } catch {
+    return null
+  }
+}
+
+export function saveAiSettings(settings: AiSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    // Storage can be blocked. The settings still work until the app closes.
+  }
+}
+
+export function clearAiSettings(): void {
+  try {
+    localStorage.removeItem(SETTINGS_KEY)
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+export type ChatTurn = { role: 'user' | 'assistant'; text: string }
+
+export type ChatMessage = ChatTurn & {
+  id: string
+  /** Short labels of the expenses this reply added. */
+  added?: string[]
+  /** True when the message shows an error, not a reply from the AI. */
+  error?: boolean
+}
+
+/** Image data for one request only. It is never saved to state or storage. */
+export type ChatImage = { mime: string; data: string }
+
+export type AssistantContext = {
+  categories: Category[]
+  accounts: Account[]
+  defaultCurrency: string
+  today: string
+}
+
+export type AssistantResult = {
+  reply: string
+  expenses: Expense[]
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+export function buildSystemPrompt(context: AssistantContext): string {
+  const categories = context.categories
+    .map((item) => `- ${item.id}: ${item.label}`)
+    .join('\n')
+  const accounts = context.accounts
+    .map((item) => `- ${item.id}: ${item.name}`)
+    .join('\n')
+  return [
+    "You are the expense assistant inside Moneta, a personal money tracker.",
+    `Today is ${context.today}. The default currency is ${context.defaultCurrency}.`,
+    '',
+    'User accounts (use the exact id):',
+    accounts,
+    '',
+    'User categories (use the exact id):',
+    categories,
+    '',
+    'Buckets for an expense: need, want, savings. "savings" means money kept for a goal, not spending.',
+    '',
+    'Read the text and any shown photo (receipt, bill, payment screen, SMS). Find each clear expense or income.',
+    'Answer ONLY with JSON in this shape, with no other text:',
+    '{"reply":"one short friendly sentence","expenses":[{"kind":"expense","amount":250,"currency":"INR","category":"food","bucket":"need","date":"YYYY-MM-DD","note":"short note","account":"cash"}]}',
+    '',
+    'Rules:',
+    '- "amount" is a positive number in main units, for example 250 or 99.50. Do not add a currency symbol.',
+    '- "kind" is "expense" or "income". Use "income" for salary, refunds and money received.',
+    '- Use the default currency, unless the text clearly shows another currency.',
+    '- Use a category id from the list above. Use "other" if no category fits.',
+    '- "date" is YYYY-MM-DD. Use today when the text has no date. Work out words like yesterday or Monday.',
+    '- "note" is a short description, at most 80 characters.',
+    '- Use an account id from the list above when the text names one. Else use the first account.',
+    '- If the text is a question or has no clear amount, return an empty "expenses" list and answer in "reply".',
+    '- Do not invent expenses. If the photo or text is not clear, ask a short question in "reply".',
+  ].join('\n')
+}
+
+function cleanText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function findCategory(raw: string, categories: Category[], kind: TransactionKind): Category {
+  const wanted = raw.trim().toLowerCase()
+  const list = categories.length > 0 ? categories : categoryList()
+  const match =
+    list.find((item) => item.id.toLowerCase() === wanted) ??
+    list.find((item) => item.label.toLowerCase() === wanted)
+  if (match) return match
+  if (kind === 'income') {
+    return (
+      list.find((item) => item.id === 'salary') ??
+      list.find((item) => ['freelance', 'investment', 'refund', 'gift-income'].includes(item.id)) ??
+      list.find((item) => item.id === 'other') ??
+      list[0]
+    )
+  }
+  return list.find((item) => item.id === 'other') ?? list[0]
+}
+
+/** Check one item from the AI and turn it into an app expense. */
+function toExpense(
+  raw: unknown,
+  context: AssistantContext,
+): Expense | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const item = raw as Record<string, unknown>
+  const amount = Number(
+    typeof item.amount === 'string' ? item.amount.replace(/[^\d.]/g, '') : item.amount,
+  )
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const currency = isCurrency(item.currency) ? item.currency : context.defaultCurrency
+  const amountPaise = Math.round(amount * 10 ** fractionDigits(currency))
+  if (!Number.isFinite(amountPaise) || amountPaise <= 0) return null
+  const kind: TransactionKind = item.kind === 'income' ? 'income' : 'expense'
+  const category = findCategory(cleanText(item.category), context.categories, kind)
+  const rawBucket = cleanText(item.bucket) as BucketId
+  const bucket: BucketId = BUCKETS.some((b) => b.id === rawBucket)
+    ? rawBucket
+    : kind === 'expense' && category.id === 'investment'
+      ? 'savings'
+      : 'need'
+  const rawDate = cleanText(item.date)
+  const date = DATE_RE.test(rawDate) && rawDate <= todayISO() ? rawDate : context.today
+  const rawAccount = cleanText(item.account)
+  const account =
+    context.accounts.find((a) => a.id === rawAccount) ??
+    context.accounts.find((a) => a.name.toLowerCase() === rawAccount.toLowerCase()) ??
+    context.accounts[0]
+  if (!account) return null
+  const note = cleanText(item.note).slice(0, 200) || category.label
+  return {
+    id: crypto.randomUUID(),
+    kind,
+    amountPaise,
+    currency,
+    accountId: account.id,
+    category: category.id,
+    bucket,
+    date,
+    note,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  }
+}
+
+/** Read the AI reply as JSON. Plain text replies are kept as the message. */
+export function parseAssistantReply(
+  raw: string,
+  context: AssistantContext,
+): AssistantResult {
+  let text = raw.trim()
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  if (fenced) text = fenced[1].trim()
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  let data: Record<string, unknown> | null = null
+  if (start !== -1 && end > start) {
+    try {
+      const parsed = JSON.parse(text.slice(start, end + 1)) as unknown
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        data = parsed as Record<string, unknown>
+      }
+    } catch {
+      data = null
+    }
+  }
+  if (!data) {
+    return { reply: raw.trim() || 'I could not read that. Please try again.', expenses: [] }
+  }
+  const expenses = (Array.isArray(data.expenses) ? data.expenses : [])
+    .map((item) => toExpense(item, context))
+    .filter((item): item is Expense => item !== null)
+  const reply =
+    cleanText(data.reply) ||
+    (expenses.length > 0 ? 'Done. I added the expenses.' : 'I need a little more detail.')
+  return { reply, expenses }
+}
+
+function imageParts(image: ChatImage): { mime: string; data: string } {
+  let data = image.data
+  let mime = image.mime
+  const match = data.match(/^data:([^;]+);base64,(.*)$/s)
+  if (match) {
+    mime = match[1]
+    data = match[2]
+  }
+  return { mime: mime || 'image/jpeg', data }
+}
+
+function httpError(status: number, body: string, provider: AiProvider, model: string): string {
+  if (status === 400 && /key/i.test(body)) return 'The API key is not valid. Check it and try again.'
+  if (status === 401 || status === 403) {
+    return `${provider.label}: the API key is not valid or has no access. Check the key and try again.`
+  }
+  if (status === 404) {
+    return `The model "${model}" was not found. Check the model name.`
+  }
+  if (status === 429) {
+    return 'The AI is busy or the limit is reached. Wait a minute and try again.'
+  }
+  let detail = ''
+  try {
+    const data = JSON.parse(body) as { error?: { message?: string } | string }
+    detail = typeof data.error === 'string' ? data.error : data.error?.message ?? ''
+  } catch {
+    detail = ''
+  }
+  const short = detail.slice(0, 160)
+  return short
+    ? `The AI service returned an error: ${short}`
+    : `The AI service returned an error (${status}).`
+}
+
+type GeminiResponse = {
+  candidates?: { content?: { parts?: { text?: string }[] } }[]
+  promptFeedback?: { blockReason?: string }
+}
+
+async function askGemini(
+  settings: AiSettings,
+  system: string,
+  history: ChatTurn[],
+  message: string,
+  image: ChatImage | null,
+  provider: AiProvider,
+): Promise<string> {
+  const parts: Record<string, unknown>[] = [{ text: message }]
+  if (image) {
+    const { mime, data } = imageParts(image)
+    parts.unshift({ inline_data: { mime_type: mime, data } })
+  }
+  const contents = [
+    ...history.map((turn) => ({
+      role: turn.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: turn.text }],
+    })),
+    { role: 'user', parts },
+  ]
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': settings.apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+      }),
+    },
+  )
+  if (!response.ok) {
+    throw new Error(httpError(response.status, await response.text(), provider, settings.model))
+  }
+  const data = (await response.json()) as GeminiResponse
+  if (data.promptFeedback?.blockReason) {
+    throw new Error('The AI could not read this. Try another photo or text.')
+  }
+  const text = (data.candidates?.[0]?.content?.parts ?? [])
+    .map((part) => part.text ?? '')
+    .join('')
+    .trim()
+  if (!text) throw new Error('The AI sent an empty reply. Try again.')
+  return text
+}
+
+type OpenAiResponse = {
+  choices?: { message?: { content?: string | { text?: string }[] } }[]
+  error?: { message?: string }
+}
+
+async function askOpenAiStyle(
+  settings: AiSettings,
+  system: string,
+  history: ChatTurn[],
+  message: string,
+  image: ChatImage | null,
+  provider: AiProvider,
+): Promise<string> {
+  const url =
+    settings.provider === 'openrouter'
+      ? 'https://openrouter.ai/api/v1/chat/completions'
+      : 'https://api.openai.com/v1/chat/completions'
+  const userContent = image
+    ? (() => {
+        const { mime, data } = imageParts(image)
+        return [
+          { type: 'text', text: message },
+          { type: 'image_url', image_url: { url: `data:${mime};base64,${data}` } },
+        ]
+      })()
+    : message
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${settings.apiKey}`,
+      ...(settings.provider === 'openrouter'
+        ? {
+            'HTTP-Referer': window.location.origin,
+            'X-Title': 'Moneta',
+          }
+        : {}),
+    },
+    body: JSON.stringify({
+      model: settings.model,
+      messages: [
+        { role: 'system', content: system },
+        ...history.map((turn) => ({ role: turn.role, content: turn.text })),
+        { role: 'user', content: userContent },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.2,
+    }),
+  })
+  if (!response.ok) {
+    throw new Error(httpError(response.status, await response.text(), provider, settings.model))
+  }
+  const data = (await response.json()) as OpenAiResponse
+  const content = data.choices?.[0]?.message?.content
+  const text = (
+    typeof content === 'string'
+      ? content
+      : (content ?? []).map((part) => part.text ?? '').join('')
+  ).trim()
+  if (!text) throw new Error('The AI sent an empty reply. Try again.')
+  return text
+}
+
+/**
+ * Send one chat turn to the connected AI. The photo, if any, goes only in
+ * this request and is not kept in history or state.
+ */
+export async function askAssistant(options: {
+  settings: AiSettings
+  history: ChatTurn[]
+  message: string
+  image: ChatImage | null
+  context: AssistantContext
+}): Promise<AssistantResult> {
+  const { settings, history, message, image, context } = options
+  const provider = providerOf(settings.provider)
+  const system = buildSystemPrompt(context)
+  const raw =
+    settings.provider === 'gemini'
+      ? await askGemini(settings, system, history, message, image, provider)
+      : await askOpenAiStyle(settings, system, history, message, image, provider)
+  return parseAssistantReply(raw, context)
+}
+
+export function describeAiError(error: unknown): string {
+  if (error instanceof TypeError) {
+    return 'Could not reach the AI. Check your internet connection.'
+  }
+  return error instanceof Error && error.message
+    ? error.message
+    : 'The AI request failed. Try again.'
+}
