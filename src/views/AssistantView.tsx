@@ -3,15 +3,19 @@ import {
   AI_PROVIDERS,
   askAssistant,
   clearAiSettings,
+  connectAi,
   describeAiError,
   fileKind,
   fileMime,
   loadAiSettings,
+  ModelNotFoundError,
   providerOf,
+  refreshAiModel,
   saveAiSettings,
   type AiProviderId,
   type AiSettings,
   type AssistantContext,
+  type AssistantResult,
   type ChatFile,
   type ChatFileKind,
   type ChatMessage,
@@ -111,12 +115,10 @@ export default function AssistantView({
   const [provider, setProvider] = useState<AiProviderId>(
     () => loadAiSettings()?.provider ?? 'gemini',
   )
-  const [model, setModel] = useState(
-    () => loadAiSettings()?.model ?? AI_PROVIDERS[0].defaultModel,
-  )
   const [apiKey, setApiKey] = useState(() => loadAiSettings()?.apiKey ?? '')
   const [showKey, setShowKey] = useState(false)
   const [setupError, setSetupError] = useState('')
+  const [connecting, setConnecting] = useState(false)
   const [text, setText] = useState('')
   const [file, setFile] = useState<PickedFile | null>(null)
   const [fileError, setFileError] = useState('')
@@ -131,29 +133,35 @@ export default function AssistantView({
   }, [messages.length, busy])
 
   function pickProvider(next: AiProviderId) {
-    const previousDefault = providerOf(provider).defaultModel
     setProvider(next)
-    if (model === '' || model === previousDefault) {
-      setModel(providerOf(next).defaultModel)
-    }
     setApiKey('')
     setSetupError('')
   }
 
-  function saveSetup(event: FormEvent) {
+  async function saveSetup(event: FormEvent) {
     event.preventDefault()
     const key = apiKey.trim()
-    const chosen = model.trim() || providerInfo.defaultModel
     if (!key) {
       setSetupError('Enter an API key.')
       return
     }
-    const next: AiSettings = { provider, model: chosen, apiKey: key }
-    saveAiSettings(next)
-    setSettings(next)
-    setEditing(false)
+    if (connecting) return
+    setConnecting(true)
     setSetupError('')
-    onNotify('AI connected')
+    try {
+      // Read the model list from the service and pick a current model.
+      const next = await connectAi(provider, key)
+      saveAiSettings(next)
+      setSettings(next)
+      setEditing(false)
+      setShowKey(false)
+      setSetupError('')
+      onNotify('AI connected')
+    } catch (error) {
+      setSetupError(describeAiError(error))
+    } finally {
+      setConnecting(false)
+    }
   }
 
   function disconnect() {
@@ -164,7 +172,6 @@ export default function AssistantView({
     setShowKey(false)
     setSetupError('')
     setProvider('gemini')
-    setModel(AI_PROVIDERS[0].defaultModel)
     onNotify('AI disconnected')
   }
 
@@ -221,13 +228,29 @@ export default function AssistantView({
     setFileError('')
     setBusy(true)
     try {
-      const result = await askAssistant({
-        settings,
-        history,
-        message: userText,
-        file: fileForRequest,
-        context,
-      })
+      let result: AssistantResult
+      try {
+        result = await askAssistant({
+          settings,
+          history,
+          message: userText,
+          file: fileForRequest,
+          context,
+        })
+      } catch (error) {
+        if (!(error instanceof ModelNotFoundError)) throw error
+        // The saved model is no longer there. Pick a current model and retry.
+        const next = await refreshAiModel(settings)
+        saveAiSettings(next)
+        setSettings(next)
+        result = await askAssistant({
+          settings: next,
+          history,
+          message: userText,
+          file: fileForRequest,
+          context,
+        })
+      }
       if (result.expenses.length > 0) onAddExpenses(result.expenses)
       const added = result.expenses.map((expense) => {
         const category = categoryOf(expense.category)
@@ -287,7 +310,6 @@ export default function AssistantView({
               className="btn ai-small-btn"
               onClick={() => {
                 setProvider(settings.provider)
-                setModel(settings.model)
                 setApiKey(settings.apiKey)
                 setSetupError('')
                 setEditing(true)
@@ -320,19 +342,6 @@ export default function AssistantView({
               </option>
             ))}
           </select>
-          <label className="field-label" htmlFor="ai-model">
-            Model
-          </label>
-          <input
-            id="ai-model"
-            className="input"
-            value={model}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={providerInfo.defaultModel}
-            onChange={(event) => setModel(event.target.value)}
-          />
           <label className="field-label" htmlFor="ai-key">
             API key
           </label>
@@ -362,6 +371,10 @@ export default function AssistantView({
           </div>
           {setupError && <p className="form-error">{setupError}</p>}
           <p className="hint">
+            Moneta picks the model for you. It reads the model list from your AI
+            service.
+          </p>
+          <p className="hint">
             {providerInfo.keyHint}{' '}
             <a href={providerInfo.keyUrl} target="_blank" rel="noreferrer">
               Get a key
@@ -372,16 +385,16 @@ export default function AssistantView({
             sync.
           </p>
           <div className="ai-setup-actions">
-            <button type="submit" className="btn primary">
-              Save and connect
+            <button type="submit" className="btn primary" disabled={connecting}>
+              {connecting ? 'Checking…' : 'Save and connect'}
             </button>
             {settings && (
               <button
                 type="button"
                 className="btn"
+                disabled={connecting}
                 onClick={() => {
                   setProvider(settings.provider)
-                  setModel(settings.model)
                   setApiKey(settings.apiKey)
                   setSetupError('')
                   setEditing(false)

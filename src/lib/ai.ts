@@ -8,7 +8,6 @@ export type AiProviderId = 'gemini' | 'openai' | 'openrouter'
 export type AiProvider = {
   id: AiProviderId
   label: string
-  defaultModel: string
   keyUrl: string
   keyHint: string
 }
@@ -17,21 +16,18 @@ export const AI_PROVIDERS: AiProvider[] = [
   {
     id: 'gemini',
     label: 'Google Gemini (free key)',
-    defaultModel: 'gemini-2.5-flash',
     keyUrl: 'https://aistudio.google.com/apikey',
     keyHint: 'Make a free key in Google AI Studio.',
   },
   {
     id: 'openai',
     label: 'ChatGPT (OpenAI key)',
-    defaultModel: 'gpt-4o-mini',
     keyUrl: 'https://platform.openai.com/api-keys',
     keyHint: 'Uses an OpenAI API key. This is a paid service.',
   },
   {
     id: 'openrouter',
     label: 'OpenRouter (free models)',
-    defaultModel: 'openrouter/free',
     keyUrl: 'https://openrouter.ai/keys',
     keyHint: 'Make a free key on OpenRouter. Free models have daily limits.',
   },
@@ -62,10 +58,7 @@ export function loadAiSettings(): AiSettings | null {
     if (!provider) return null
     const apiKey = typeof data.apiKey === 'string' ? data.apiKey.trim() : ''
     if (!apiKey) return null
-    const model =
-      typeof data.model === 'string' && data.model.trim() !== ''
-        ? data.model.trim()
-        : provider.defaultModel
+    const model = typeof data.model === 'string' ? data.model.trim() : ''
     return { provider: provider.id, model, apiKey }
   } catch {
     return null
@@ -86,6 +79,200 @@ export function clearAiSettings(): void {
   } catch {
     // Nothing to clear.
   }
+}
+
+/** The saved model is gone or wrong. The app picks a new one and tries again. */
+export class ModelNotFoundError extends Error {
+  constructor(model: string) {
+    super(`The model "${model}" was not found.`)
+    this.name = 'ModelNotFoundError'
+  }
+}
+
+function isModelMissing(status: number, body: string): boolean {
+  if (status === 404) return true
+  if (status === 400 && !/key/i.test(body) && /model/i.test(body)) {
+    return /(not found|not supported|does not exist|unknown|deprecated)/i.test(body)
+  }
+  return false
+}
+
+function modelsError(status: number, body: string, provider: AiProvider): string {
+  if (status === 401 || status === 403) {
+    return `${provider.label}: the API key is not valid or has no access. Check the key and try again.`
+  }
+  if (status === 429) {
+    return 'The AI is busy or the limit is reached. Wait a minute and try again.'
+  }
+  let detail = ''
+  try {
+    const data = JSON.parse(body) as { error?: { message?: string } | string }
+    detail = typeof data.error === 'string' ? data.error : data.error?.message ?? ''
+  } catch {
+    detail = ''
+  }
+  const short = detail.slice(0, 160)
+  return short
+    ? `Could not load the model list: ${short}`
+    : `Could not load the model list (${status}).`
+}
+
+function versionScore(id: string): number {
+  const match = id.match(/(\d+)(?:[.-](\d+))?/)
+  if (!match) return 0
+  return Number(match[1]) * 100 + Number(match[2] ?? 0)
+}
+
+const GEMINI_SKIP =
+  /(preview|exp|experimental|image|audio|live|tts|embedding|imagen|veo|lyria|thinking|computer-use|robotics|aqa|learnlm|gemma)/i
+
+function pickGeminiModel(ids: string[]): string {
+  const usable = ids.filter((id) => !GEMINI_SKIP.test(id))
+  const pool = usable.length > 0 ? usable : ids
+  const score = (id: string) => {
+    const flash = /flash/i.test(id)
+    const lite = /lite/i.test(id)
+    const tier = flash ? (lite ? 1 : 2) : 0
+    return tier * 100000 + versionScore(id)
+  }
+  return [...pool].sort((a, b) => score(b) - score(a))[0] ?? ''
+}
+
+const OPENAI_SKIP =
+  /(embedding|tts|whisper|transcribe|dall|image|sora|realtime|audio|search|moderation|codex|instruct)/i
+
+function pickOpenAiModel(ids: string[]): string {
+  const usable = ids.filter(
+    (id) => /^(gpt-|o\d)/i.test(id) && !OPENAI_SKIP.test(id),
+  )
+  const pool = usable.length > 0 ? usable : ids
+  const score = (id: string) => {
+    const dated = /-(20\d\d-\d\d-\d\d)$/.test(id) ? -1000 : 0
+    const tier = /(luna|mini|nano)/i.test(id)
+      ? 2
+      : /(sol|terra)/i.test(id)
+        ? 1
+        : 0
+    return dated + tier * 100000 + versionScore(id)
+  }
+  return [...pool].sort((a, b) => score(b) - score(a))[0] ?? ''
+}
+
+type OpenRouterModel = {
+  id?: string
+  created?: number
+  pricing?: { prompt?: string; completion?: string }
+  architecture?: { input_modalities?: string[] }
+}
+
+function pickOpenRouterModel(models: OpenRouterModel[]): string {
+  const ids = models.map((item) => item.id ?? '').filter((id) => id !== '')
+  if (ids.includes('openrouter/free')) return 'openrouter/free'
+  const free = models.filter((item) => {
+    const id = item.id ?? ''
+    if (id === '' || id.startsWith('openrouter/')) return false
+    const zero =
+      String(item.pricing?.prompt ?? '') === '0' &&
+      String(item.pricing?.completion ?? '') === '0'
+    return id.endsWith(':free') || zero
+  })
+  const withImage = free.filter((item) =>
+    item.architecture?.input_modalities?.includes('image'),
+  )
+  const pool = withImage.length > 0 ? withImage : free
+  const sorted = [...pool].sort((a, b) => (b.created ?? 0) - (a.created ?? 0))
+  return sorted[0]?.id ?? ''
+}
+
+async function fetchModelJson(
+  url: string,
+  init: RequestInit,
+  provider: AiProvider,
+): Promise<unknown> {
+  const response = await fetch(url, init)
+  if (!response.ok) {
+    throw new Error(modelsError(response.status, await response.text(), provider))
+  }
+  return response.json()
+}
+
+/** Ask the AI service for its model list and pick a current model. */
+export async function discoverModel(
+  providerId: AiProviderId,
+  apiKey: string,
+): Promise<string> {
+  const provider = providerOf(providerId)
+  if (providerId === 'gemini') {
+    const data = (await fetchModelJson(
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+      { headers: { 'x-goog-api-key': apiKey } },
+      provider,
+    )) as {
+      models?: {
+        name?: string
+        supportedGenerationMethods?: string[]
+        supportedActions?: string[]
+      }[]
+    }
+    const ids = (data.models ?? [])
+      .filter((item) => {
+        const methods = item.supportedGenerationMethods ?? item.supportedActions
+        return !methods || methods.includes('generateContent')
+      })
+      .map((item) => (item.name ?? '').replace(/^models\//, ''))
+      .filter((id) => id !== '')
+    const model = pickGeminiModel(ids)
+    if (!model) {
+      throw new Error('No usable Gemini model was found. Check the key and try again.')
+    }
+    return model
+  }
+  if (providerId === 'openai') {
+    const data = (await fetchModelJson(
+      'https://api.openai.com/v1/models',
+      { headers: { Authorization: `Bearer ${apiKey}` } },
+      provider,
+    )) as { data?: { id?: string }[] }
+    const ids = (data.data ?? [])
+      .map((item) => item.id ?? '')
+      .filter((id) => id !== '')
+    const model = pickOpenAiModel(ids)
+    if (!model) {
+      throw new Error('No usable OpenAI model was found. Check the key and try again.')
+    }
+    return model
+  }
+  // OpenRouter: check the key, then read the public model list.
+  const keyCheck = await fetch('https://openrouter.ai/api/v1/key', {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  })
+  if (keyCheck.status === 401 || keyCheck.status === 403) {
+    throw new Error(modelsError(keyCheck.status, '', provider))
+  }
+  const data = (await fetchModelJson(
+    'https://openrouter.ai/api/v1/models',
+    { headers: { Authorization: `Bearer ${apiKey}` } },
+    provider,
+  )) as { data?: OpenRouterModel[] }
+  const model = pickOpenRouterModel(data.data ?? [])
+  if (!model) {
+    throw new Error('No free OpenRouter model was found. Try again later.')
+  }
+  return model
+}
+
+/** Pick a current model for the key and return ready settings. */
+export async function connectAi(
+  provider: AiProviderId,
+  apiKey: string,
+): Promise<AiSettings> {
+  const model = await discoverModel(provider, apiKey)
+  return { provider, model, apiKey }
+}
+
+/** Pick a new model after the saved model stops working. */
+export async function refreshAiModel(settings: AiSettings): Promise<AiSettings> {
+  return connectAi(settings.provider, settings.apiKey)
 }
 
 export type ChatTurn = { role: 'user' | 'assistant'; text: string }
@@ -441,7 +628,11 @@ async function askGemini(
     },
   )
   if (!response.ok) {
-    throw new Error(httpError(response.status, await response.text(), provider, settings.model))
+    const body = await response.text()
+    if (isModelMissing(response.status, body)) {
+      throw new ModelNotFoundError(settings.model)
+    }
+    throw new Error(httpError(response.status, body, provider, settings.model))
   }
   const data = (await response.json()) as GeminiResponse
   if (data.promptFeedback?.blockReason) {
@@ -540,7 +731,11 @@ async function askOpenAiStyle(
     }),
   })
   if (!response.ok) {
-    throw new Error(httpError(response.status, await response.text(), provider, settings.model))
+    const body = await response.text()
+    if (isModelMissing(response.status, body)) {
+      throw new ModelNotFoundError(settings.model)
+    }
+    throw new Error(httpError(response.status, body, provider, settings.model))
   }
   const data = (await response.json()) as OpenAiResponse
   const content = data.choices?.[0]?.message?.content

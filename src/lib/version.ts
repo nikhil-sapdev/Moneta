@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.1'
+export const APP_VERSION = '1.9.2'
 
 export type ReleaseNotes = {
   features: string[]
@@ -6,6 +6,15 @@ export type ReleaseNotes = {
 }
 
 const RELEASE_NOTES: Record<string, ReleaseNotes> = {
+  '1.9.2': {
+    features: [
+      'The AI model is picked for you. Moneta reads the model list from your AI service and uses a current model.',
+      'If a saved model stops working, Moneta picks a new model and tries again.',
+    ],
+    fixes: [
+      'The setup form has no model field now. Enter only the service and the API key.',
+    ],
+  },
   '1.9.1': {
     features: [
       'The AI tab now accepts any file, not only photos. Send a PDF, bill, spreadsheet, text file or audio.',
