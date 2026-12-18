@@ -4,13 +4,16 @@ import {
   askAssistant,
   clearAiSettings,
   describeAiError,
+  fileKind,
+  fileMime,
   loadAiSettings,
   providerOf,
   saveAiSettings,
   type AiProviderId,
   type AiSettings,
   type AssistantContext,
-  type ChatImage,
+  type ChatFile,
+  type ChatFileKind,
   type ChatMessage,
   type ChatTurn,
 } from '../lib/ai'
@@ -28,9 +31,9 @@ type Props = {
   onNotify: (message: string) => void
 }
 
-type PickedImage = ChatImage & { url: string; name: string }
+type PickedFile = ChatFile & { url: string }
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+const MAX_FILE_BYTES = 10 * 1024 * 1024
 const SUGGESTIONS = [
   'Spent ₹120 on coffee',
   'Auto to office ₹85 yesterday',
@@ -51,19 +54,47 @@ function ChatIcon() {
   )
 }
 
-function readImage(file: File): Promise<PickedImage> {
+function fileExtension(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).slice(0, 5) : 'FILE'
+}
+
+function readFile(file: File, kind: ChatFileKind): Promise<PickedFile> {
   return new Promise((resolve, reject) => {
+    const mime = fileMime(file.name, file.type, kind)
     const reader = new FileReader()
+    const fail = () => reject(new Error('Could not read this file. Try another one.'))
+    reader.onerror = fail
+    if (kind === 'text') {
+      reader.onload = () => {
+        resolve({
+          name: file.name,
+          mime,
+          kind: 'text',
+          data: '',
+          text: String(reader.result ?? ''),
+          url: '',
+        })
+      }
+      reader.readAsText(file)
+      return
+    }
     reader.onload = () => {
       const url = String(reader.result ?? '')
-      const match = url.match(/^data:([^;]+);base64,(.*)$/s)
+      const match = url.match(/^data:([^;]*);base64,(.*)$/s)
       if (!match) {
-        reject(new Error('Could not read this photo. Try another one.'))
+        fail()
         return
       }
-      resolve({ mime: match[1], data: match[2], url, name: file.name })
+      resolve({
+        name: file.name,
+        mime,
+        kind,
+        data: match[2],
+        text: '',
+        url: kind === 'image' ? url : '',
+      })
     }
-    reader.onerror = () => reject(new Error('Could not read this photo. Try another one.'))
     reader.readAsDataURL(file)
   })
 }
@@ -87,8 +118,8 @@ export default function AssistantView({
   const [showKey, setShowKey] = useState(false)
   const [setupError, setSetupError] = useState('')
   const [text, setText] = useState('')
-  const [image, setImage] = useState<PickedImage | null>(null)
-  const [imageError, setImageError] = useState('')
+  const [file, setFile] = useState<PickedFile | null>(null)
+  const [fileError, setFileError] = useState('')
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
@@ -137,21 +168,24 @@ export default function AssistantView({
     onNotify('AI disconnected')
   }
 
-  async function pickFile(file: File | undefined) {
-    setImageError('')
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setImageError('Pick an image file.')
+  async function pickFile(picked: File | undefined) {
+    setFileError('')
+    if (!picked) return
+    const kind = fileKind(picked.name, picked.type)
+    if (kind === 'video') {
+      setFileError('Videos are not supported. Pick another file.')
+      if (fileRef.current) fileRef.current.value = ''
       return
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setImageError('This photo is too large. Use one under 8 MB.')
+    if (picked.size > MAX_FILE_BYTES) {
+      setFileError('This file is too large. Use one under 10 MB.')
+      if (fileRef.current) fileRef.current.value = ''
       return
     }
     try {
-      setImage(await readImage(file))
+      setFile(await readFile(picked, kind))
     } catch (error) {
-      setImageError(error instanceof Error ? error.message : 'Could not read this photo.')
+      setFileError(error instanceof Error ? error.message : 'Could not read this file.')
     } finally {
       if (fileRef.current) fileRef.current.value = ''
     }
@@ -160,11 +194,11 @@ export default function AssistantView({
   async function send(content: string) {
     const trimmed = content.trim()
     if (!settings || busy) return
-    if (trimmed === '' && !image) return
+    if (trimmed === '' && !file) return
 
-    const userText = trimmed || 'Read this photo and add the expenses.'
-    const imageForRequest: ChatImage | null = image
-      ? { mime: image.mime, data: image.data }
+    const userText = trimmed || 'Read this file and add the expenses.'
+    const fileForRequest: ChatFile | null = file
+      ? { name: file.name, mime: file.mime, kind: file.kind, data: file.data, text: file.text }
       : null
     const history: ChatTurn[] = messages
       .filter((item) => !item.error)
@@ -181,17 +215,17 @@ export default function AssistantView({
       { id: crypto.randomUUID(), role: 'user', text: userText },
     ])
     setText('')
-    // The photo leaves the screen now. It goes only with this request and
+    // The file leaves the screen now. It goes only with this request and
     // is not saved in the chat, the app state or Firebase.
-    setImage(null)
-    setImageError('')
+    setFile(null)
+    setFileError('')
     setBusy(true)
     try {
       const result = await askAssistant({
         settings,
         history,
         message: userText,
-        image: imageForRequest,
+        file: fileForRequest,
         context,
       })
       if (result.expenses.length > 0) onAddExpenses(result.expenses)
@@ -237,7 +271,7 @@ export default function AssistantView({
         </div>
         <h1>AI assistant</h1>
         <p className="page-sub">
-          Add expenses from chat text or a photo.
+          Add expenses from chat text or a file. Any file works, except a video.
         </p>
       </header>
 
@@ -365,7 +399,7 @@ export default function AssistantView({
           <section className="ai-chat" aria-live="polite">
             {messages.length === 0 && (
               <div className="ai-empty">
-                <p>Ask in your own words. Send a receipt or payment photo too.</p>
+                <p>Ask in your own words. Send a receipt, bill, PDF or any other file too.</p>
                 <div className="ai-suggestions">
                   {SUGGESTIONS.map((item) => (
                     <button
@@ -381,8 +415,8 @@ export default function AssistantView({
                   ))}
                 </div>
                 <p className="hint">
-                  Photos go only to the AI service for this reply, then they are
-                  removed. They are not saved to Firebase.
+                  Files go only to the AI service for this reply, then they are
+                  removed. Videos are not accepted. Files are not saved to Firebase.
                 </p>
               </div>
             )}
@@ -415,47 +449,53 @@ export default function AssistantView({
           </section>
 
           <form className="ai-composer" onSubmit={submit}>
-            {image && (
+            {file && (
               <div className="ai-attach-preview">
-                <img src={image.url} alt={`Attached photo ${image.name}`} />
+                {file.kind === 'image' && file.url ? (
+                  <img src={file.url} alt={`Attached image ${file.name}`} />
+                ) : (
+                  <span className="ai-file-badge" aria-hidden="true">
+                    {fileExtension(file.name)}
+                  </span>
+                )}
                 <div>
+                  <p className="row-title ai-file-name">{file.name}</p>
                   <p className="row-sub">
-                    Photo ready. It is removed after the reply.
+                    File ready. It is removed after the reply.
                   </p>
                 </div>
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label="Remove photo"
-                  onClick={() => setImage(null)}
+                  aria-label="Remove file"
+                  onClick={() => setFile(null)}
                 >
                   ×
                 </button>
               </div>
             )}
-            {imageError && <p className="form-error">{imageError}</p>}
+            {fileError && <p className="form-error">{fileError}</p>}
             <div className="ai-composer-row">
               <button
                 type="button"
                 className="icon-btn ai-attach-btn"
-                aria-label="Attach a photo"
+                aria-label="Attach a file"
                 disabled={busy}
                 onClick={() => fileRef.current?.click()}
               >
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" width="21" height="21">
                   <path
-                    d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1-1.6h6.6l1 1.6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z"
+                    d="M20 11.5 11.6 19.9a4.2 4.2 0 0 1-6-6l8.8-8.8a2.8 2.8 0 0 1 4 4l-8.8 8.8a1.4 1.4 0 0 1-2-2l8-8"
                     stroke="currentColor"
                     strokeWidth="1.7"
+                    strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  <circle cx="12" cy="12.3" r="3.2" stroke="currentColor" strokeWidth="1.7" />
                 </svg>
               </button>
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/*"
                 className="sr-only"
                 onChange={(event) => {
                   void pickFile(event.target.files?.[0])
@@ -478,14 +518,14 @@ export default function AssistantView({
               <button
                 type="submit"
                 className="btn primary ai-send-btn"
-                disabled={busy || (text.trim() === '' && !image)}
+                disabled={busy || (text.trim() === '' && !file)}
               >
                 Send
               </button>
             </div>
             <p className="hint ai-privacy">
-              <ChatIcon /> The photo is sent only to the AI and then removed.
-              Moneta does not upload it to Firebase.
+              <ChatIcon /> The file is sent only to the AI and then removed.
+              Moneta does not upload it to Firebase. Videos are not accepted.
             </p>
           </form>
         </>

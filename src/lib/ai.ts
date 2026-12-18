@@ -98,8 +98,89 @@ export type ChatMessage = ChatTurn & {
   error?: boolean
 }
 
-/** Image data for one request only. It is never saved to state or storage. */
-export type ChatImage = { mime: string; data: string }
+export type ChatFileKind = 'image' | 'pdf' | 'audio' | 'text' | 'binary'
+
+/**
+ * One attached file for one request only. It is never saved to state,
+ * storage or the chat history. Video files are not accepted.
+ */
+export type ChatFile = {
+  name: string
+  mime: string
+  kind: ChatFileKind
+  /** Base64 data for binary files. Empty for text files. */
+  data: string
+  /** Text content for text files. Empty for binary files. */
+  text: string
+}
+
+const VIDEO_EXT = /\.(mp4|m4v|mov|avi|mkv|webm|wmv|flv|3gp|3g2|mpg|mpeg|ogv)$/i
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|heic|heif|svg|ico)$/i
+const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|aiff?|wma|amr)$/i
+const TEXT_EXT =
+  /\.(txt|text|md|markdown|csv|tsv|json|jsonl|xml|yaml|yml|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|java|kt|swift|c|h|cc|cpp|hpp|cs|go|rb|php|sh|bash|zsh|sql|log|ini|cfg|conf|toml|env|rst|srt|vtt|tex)$/i
+
+/** Classify a picked file. "video" means the app must refuse it. */
+export function fileKind(name: string, mime: string): ChatFileKind | 'video' {
+  const type = (mime || '').toLowerCase()
+  if (type.startsWith('video/') || VIDEO_EXT.test(name)) return 'video'
+  if (type.startsWith('image/') || IMAGE_EXT.test(name)) return 'image'
+  if (type === 'application/pdf' || /\.pdf$/i.test(name)) return 'pdf'
+  if (type.startsWith('audio/') || AUDIO_EXT.test(name)) return 'audio'
+  if (
+    type.startsWith('text/') ||
+    /[/+](json|xml)$/.test(type) ||
+    TEXT_EXT.test(name)
+  ) {
+    return 'text'
+  }
+  return 'binary'
+}
+
+/** Guess a MIME type when the browser gives none. */
+export function fileMime(name: string, mime: string, kind: ChatFileKind): string {
+  if (mime) return mime.toLowerCase()
+  const ext = name.toLowerCase().split('.').pop() ?? ''
+  const byExt: Record<string, string> = {
+    pdf: 'application/pdf',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    svg: 'image/svg+xml',
+    bmp: 'image/bmp',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    txt: 'text/plain',
+    md: 'text/markdown',
+    csv: 'text/csv',
+    tsv: 'text/tab-separated-values',
+    json: 'application/json',
+    xml: 'application/xml',
+    html: 'text/html',
+    htm: 'text/html',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    m4a: 'audio/mp4',
+    aac: 'audio/aac',
+    ogg: 'audio/ogg',
+    oga: 'audio/ogg',
+    opus: 'audio/ogg',
+    flac: 'audio/flac',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    rtf: 'application/rtf',
+    zip: 'application/zip',
+  }
+  if (byExt[ext]) return byExt[ext]
+  if (kind === 'text') return 'text/plain'
+  return 'application/octet-stream'
+}
 
 export type AssistantContext = {
   categories: Category[]
@@ -134,7 +215,7 @@ export function buildSystemPrompt(context: AssistantContext): string {
     '',
     'Buckets for an expense: need, want, savings. "savings" means money kept for a goal, not spending.',
     '',
-    'Read the text and any shown photo (receipt, bill, payment screen, SMS). Find each clear expense or income.',
+    'Read the text and any attached file (receipt, bill, payment screen, SMS, PDF, text file or other document). Find each clear expense or income.',
     'Answer ONLY with JSON in this shape, with no other text:',
     '{"reply":"one short friendly sentence","expenses":[{"kind":"expense","amount":250,"currency":"INR","category":"food","bucket":"need","date":"YYYY-MM-DD","note":"short note","account":"cash"}]}',
     '',
@@ -147,7 +228,7 @@ export function buildSystemPrompt(context: AssistantContext): string {
     '- "note" is a short description, at most 80 characters.',
     '- Use an account id from the list above when the text names one. Else use the first account.',
     '- If the text is a question or has no clear amount, return an empty "expenses" list and answer in "reply".',
-    '- Do not invent expenses. If the photo or text is not clear, ask a short question in "reply".',
+    '- Do not invent expenses. If the file or text is not clear, ask a short question in "reply".',
   ].join('\n')
 }
 
@@ -252,15 +333,44 @@ export function parseAssistantReply(
   return { reply, expenses }
 }
 
-function imageParts(image: ChatImage): { mime: string; data: string } {
-  let data = image.data
-  let mime = image.mime
+const MAX_TEXT_CHARS = 20000
+
+/** Text block for a text file. It goes in the message, not in the chat history. */
+function textBlock(file: ChatFile): string {
+  const body =
+    file.text.length > MAX_TEXT_CHARS
+      ? `${file.text.slice(0, MAX_TEXT_CHARS)}\n[File cut after ${MAX_TEXT_CHARS} characters.]`
+      : file.text
+  return `Attached file "${file.name}":\n<<<FILE\n${body}\nFILE>>>`
+}
+
+function binaryData(file: ChatFile): { mime: string; data: string } {
+  let data = file.data
+  let mime = file.mime
   const match = data.match(/^data:([^;]+);base64,(.*)$/s)
   if (match) {
     mime = match[1]
     data = match[2]
   }
-  return { mime: mime || 'image/jpeg', data }
+  return { mime: mime || 'application/octet-stream', data }
+}
+
+/** Audio formats that OpenAI-style chat accepts. Null for other audio. */
+function audioFormat(file: ChatFile): 'wav' | 'mp3' | null {
+  const mime = (file.mime || '').toLowerCase()
+  if (
+    mime === 'audio/wav' ||
+    mime === 'audio/x-wav' ||
+    mime === 'audio/wave' ||
+    mime === 'audio/vnd.wave'
+  ) {
+    return 'wav'
+  }
+  if (mime === 'audio/mpeg' || mime === 'audio/mp3') return 'mp3'
+  const ext = file.name.toLowerCase().split('.').pop() ?? ''
+  if (ext === 'wav') return 'wav'
+  if (ext === 'mp3') return 'mp3'
+  return null
 }
 
 function httpError(status: number, body: string, provider: AiProvider, model: string): string {
@@ -297,14 +407,17 @@ async function askGemini(
   system: string,
   history: ChatTurn[],
   message: string,
-  image: ChatImage | null,
+  file: ChatFile | null,
   provider: AiProvider,
 ): Promise<string> {
-  const parts: Record<string, unknown>[] = [{ text: message }]
-  if (image) {
-    const { mime, data } = imageParts(image)
-    parts.unshift({ inline_data: { mime_type: mime, data } })
+  const parts: Record<string, unknown>[] = []
+  if (file && file.kind !== 'text') {
+    const { mime, data } = binaryData(file)
+    parts.push({ inline_data: { mime_type: mime, data } })
   }
+  parts.push({
+    text: file && file.kind === 'text' ? `${textBlock(file)}\n\n${message}` : message,
+  })
   const contents = [
     ...history.map((turn) => ({
       role: turn.role === 'assistant' ? 'model' : 'user',
@@ -332,7 +445,7 @@ async function askGemini(
   }
   const data = (await response.json()) as GeminiResponse
   if (data.promptFeedback?.blockReason) {
-    throw new Error('The AI could not read this. Try another photo or text.')
+    throw new Error('The AI could not read this. Try another file or text.')
   }
   const text = (data.candidates?.[0]?.content?.parts ?? [])
     .map((part) => part.text ?? '')
@@ -352,22 +465,57 @@ async function askOpenAiStyle(
   system: string,
   history: ChatTurn[],
   message: string,
-  image: ChatImage | null,
+  file: ChatFile | null,
   provider: AiProvider,
 ): Promise<string> {
   const url =
     settings.provider === 'openrouter'
       ? 'https://openrouter.ai/api/v1/chat/completions'
       : 'https://api.openai.com/v1/chat/completions'
-  const userContent = image
-    ? (() => {
-        const { mime, data } = imageParts(image)
-        return [
-          { type: 'text', text: message },
-          { type: 'image_url', image_url: { url: `data:${mime};base64,${data}` } },
+  let userContent: string | Record<string, unknown>[]
+  if (!file) {
+    userContent = message
+  } else if (file.kind === 'text') {
+    userContent = `${textBlock(file)}\n\n${message}`
+  } else {
+    const { mime, data } = binaryData(file)
+    const textPart = { type: 'text', text: message }
+    const dataUrl = `data:${mime};base64,${data}`
+    if (file.kind === 'image') {
+      userContent = [textPart, { type: 'image_url', image_url: { url: dataUrl } }]
+    } else if (file.kind === 'pdf') {
+      userContent = [
+        textPart,
+        {
+          type: 'file',
+          file: { filename: file.name, file_data: `data:application/pdf;base64,${data}` },
+        },
+      ]
+    } else if (file.kind === 'audio') {
+      const format = audioFormat(file)
+      if (format) {
+        userContent = [textPart, { type: 'input_audio', input_audio: { data, format } }]
+      } else if (settings.provider === 'openrouter') {
+        userContent = [
+          textPart,
+          { type: 'file', file: { filename: file.name, file_data: dataUrl } },
         ]
-      })()
-    : message
+      } else {
+        throw new Error(
+          'OpenAI can read only WAV or MP3 audio in chat. Use Gemini or OpenRouter for this file.',
+        )
+      }
+    } else if (settings.provider === 'openrouter') {
+      userContent = [
+        textPart,
+        { type: 'file', file: { filename: file.name, file_data: dataUrl } },
+      ]
+    } else {
+      throw new Error(
+        'OpenAI can read only images, PDF files and text files here. Use Gemini or OpenRouter for this file.',
+      )
+    }
+  }
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -406,23 +554,23 @@ async function askOpenAiStyle(
 }
 
 /**
- * Send one chat turn to the connected AI. The photo, if any, goes only in
+ * Send one chat turn to the connected AI. The file, if any, goes only in
  * this request and is not kept in history or state.
  */
 export async function askAssistant(options: {
   settings: AiSettings
   history: ChatTurn[]
   message: string
-  image: ChatImage | null
+  file: ChatFile | null
   context: AssistantContext
 }): Promise<AssistantResult> {
-  const { settings, history, message, image, context } = options
+  const { settings, history, message, file, context } = options
   const provider = providerOf(settings.provider)
   const system = buildSystemPrompt(context)
   const raw =
     settings.provider === 'gemini'
-      ? await askGemini(settings, system, history, message, image, provider)
-      : await askOpenAiStyle(settings, system, history, message, image, provider)
+      ? await askGemini(settings, system, history, message, file, provider)
+      : await askOpenAiStyle(settings, system, history, message, file, provider)
   return parseAssistantReply(raw, context)
 }
 

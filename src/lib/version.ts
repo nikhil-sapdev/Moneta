@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.0'
+export const APP_VERSION = '1.9.1'
 
 export type ReleaseNotes = {
   features: string[]
@@ -6,6 +6,15 @@ export type ReleaseNotes = {
 }
 
 const RELEASE_NOTES: Record<string, ReleaseNotes> = {
+  '1.9.1': {
+    features: [
+      'The AI tab now accepts any file, not only photos. Send a PDF, bill, spreadsheet, text file or audio.',
+      'Videos are not accepted. Files go only to the AI service and are removed after the reply.',
+    ],
+    fixes: [
+      'Version numbers now always use the third digit for new releases.',
+    ],
+  },
   '1.9.0': {
     features: [
       'New AI tab: connect Gemini, ChatGPT or OpenRouter and add expenses from chat text.',
