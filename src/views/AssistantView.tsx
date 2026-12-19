@@ -28,6 +28,7 @@ import { APP_VERSION } from '../lib/version'
 import type { AppState, Expense } from '../types'
 
 type Props = {
+  active: boolean
   state: AppState
   messages: ChatMessage[]
   onMessagesChange: (update: (current: ChatMessage[]) => ChatMessage[]) => void
@@ -104,6 +105,7 @@ function readFile(file: File, kind: ChatFileKind): Promise<PickedFile> {
 }
 
 export default function AssistantView({
+  active,
   state,
   messages,
   onMessagesChange,
@@ -129,8 +131,8 @@ export default function AssistantView({
   const providerInfo = providerOf(provider)
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length, busy])
+    if (active) endRef.current?.scrollIntoView({ block: 'end' })
+  }, [active, messages.length, busy])
 
   function pickProvider(next: AiProviderId) {
     setProvider(next)
