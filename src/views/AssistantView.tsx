@@ -136,7 +136,6 @@ export default function AssistantView({
 
   function pickProvider(next: AiProviderId) {
     setProvider(next)
-    setApiKey('')
     setSetupError('')
   }
 
