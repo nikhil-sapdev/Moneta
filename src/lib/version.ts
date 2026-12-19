@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.2'
+export const APP_VERSION = '1.9.3'
 
 export type ReleaseNotes = {
   features: string[]
@@ -6,6 +6,12 @@ export type ReleaseNotes = {
 }
 
 const RELEASE_NOTES: Record<string, ReleaseNotes> = {
+  '1.9.3': {
+    features: [],
+    fixes: [
+      'Estimated net worth now also deducts the total of your Loan category.',
+    ],
+  },
   '1.9.2': {
     features: [
       'The AI model is picked for you. Moneta reads the model list from your AI service and uses a current model.',
