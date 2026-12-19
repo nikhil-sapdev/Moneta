@@ -118,6 +118,16 @@ export default function Home({
       (expense) => expense.kind === 'expense' && expense.bucket === 'savings',
     )
     .reduce((sum, expense) => sum + baseOf(expense), 0)
+  const allLoans = expenses
+    .filter((expense) => {
+      if (expense.kind !== 'expense') return false
+      const category = categoryOf(expense.category)
+      return (
+        expense.category.toLowerCase() === 'loan' ||
+        category.label.trim().toLowerCase() === 'loan'
+      )
+    })
+    .reduce((sum, expense) => sum + baseOf(expense), 0)
   const allIncome = expenses
     .filter((expense) => expense.kind === 'income')
     .reduce((sum, expense) => sum + baseOf(expense), 0)
@@ -145,7 +155,7 @@ export default function Home({
           : amount),
     0,
   )
-  const netWorth = openingBalances + allIncome + allSavings - allSpending
+  const netWorth = openingBalances + allIncome + allSavings - allSpending - allLoans
   const hasOpeningBalances = accounts.some((account) => account.balancePaise > 0)
 
   return (
