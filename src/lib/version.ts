@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.3'
+export const APP_VERSION = '1.9.4'
 
 export type ReleaseNotes = {
   features: string[]
@@ -6,6 +6,14 @@ export type ReleaseNotes = {
 }
 
 const RELEASE_NOTES: Record<string, ReleaseNotes> = {
+  '1.9.4': {
+    features: [
+      'A refresh icon in the header checks for app updates.',
+    ],
+    fixes: [
+      'Estimated net worth now includes future recurring Loan payments.',
+    ],
+  },
   '1.9.3': {
     features: [],
     fixes: [
