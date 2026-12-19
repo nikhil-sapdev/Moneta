@@ -8,7 +8,7 @@ import { baseOf, formatMoney, type Priced } from '../lib/currency'
 import { categoryOf } from '../lib/categories'
 import MonthPicker from '../components/MonthPicker'
 import { addMonths, countLabel, currentMonthKey, monthLabel } from '../lib/format'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
 import type { Account, Expense } from '../types'
 
 type Props = {
@@ -104,7 +104,7 @@ export default function History({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <h1>History</h1>
         <p className="page-sub">

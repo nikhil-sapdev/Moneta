@@ -5,12 +5,14 @@ import type { Rates } from '../lib/rates'
 import RecurringView from './RecurringView'
 import MonthPicker from '../components/MonthPicker'
 import { baseOf, convertMinor, formatMoney, type Priced } from '../lib/currency'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
+import { occurrenceDate } from '../lib/recurring'
 import {
   addMonths,
   countLabel,
   currentMonthKey,
   monthLabel,
+  todayISO,
 } from '../lib/format'
 import { categoryOf } from '../lib/categories'
 import {
@@ -128,6 +130,41 @@ export default function Home({
       )
     })
     .reduce((sum, expense) => sum + baseOf(expense), 0)
+  const today = todayISO()
+  const futureLoanPayments = recurringPayments.reduce((total, payment) => {
+    if (payment.kind !== 'expense') return total
+    const category = categoryOf(payment.category)
+    if (
+      payment.category.toLowerCase() !== 'loan' &&
+      category.label.trim().toLowerCase() !== 'loan'
+    ) {
+      return total
+    }
+    const todayMonth = today.slice(0, 7)
+    let scheduledMonth = todayMonth < payment.startDate.slice(0, 7)
+      ? payment.startDate.slice(0, 7)
+      : todayMonth
+    const endMonth = payment.endDate
+      ? payment.endDate.slice(0, 7)
+      : addMonths(todayMonth, 6)
+    let paymentTotal = total
+    for (
+      ;
+      scheduledMonth <= endMonth;
+      scheduledMonth = addMonths(scheduledMonth, 1)
+    ) {
+      const date = occurrenceDate(payment, scheduledMonth)
+      if (!date || date <= today) continue
+      const amount = convertMinor(
+        payment.amountPaise,
+        payment.currency,
+        defaultCurrency,
+        rates,
+      )
+      if (amount !== null) paymentTotal += amount
+    }
+    return paymentTotal
+  }, 0)
   const allIncome = expenses
     .filter((expense) => expense.kind === 'income')
     .reduce((sum, expense) => sum + baseOf(expense), 0)
@@ -155,7 +192,13 @@ export default function Home({
           : amount),
     0,
   )
-  const netWorth = openingBalances + allIncome + allSavings - allSpending - allLoans
+  const netWorth =
+    openingBalances +
+    allIncome +
+    allSavings -
+    allSpending -
+    allLoans -
+    futureLoanPayments
   const hasOpeningBalances = accounts.some((account) => account.balancePaise > 0)
 
   return (
@@ -163,7 +206,7 @@ export default function Home({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <div className="month-nav">
           <button

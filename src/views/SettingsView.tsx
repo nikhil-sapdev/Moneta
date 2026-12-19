@@ -11,7 +11,7 @@ import {
 import { countLabel } from '../lib/format'
 import { exportState, normalizeState } from '../lib/storage'
 import type { CloudSync } from '../lib/useCloudSync'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
 import {
   BUCKETS,
   type AppState,
@@ -328,7 +328,7 @@ export default function SettingsView({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <h1>Settings</h1>
         <p className="page-sub">
