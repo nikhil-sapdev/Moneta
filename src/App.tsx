@@ -404,15 +404,16 @@ export default function App() {
         />
       )}
 
-      {tab === 'assistant' && (
+      <div hidden={tab !== 'assistant'}>
         <AssistantView
+          active={tab === 'assistant'}
           state={state}
           messages={chat}
           onMessagesChange={setChat}
           onAddExpenses={addAssistantExpenses}
           onNotify={notify}
         />
-      )}
+      </div>
 
       {tab === 'settings' && (
         <SettingsView
