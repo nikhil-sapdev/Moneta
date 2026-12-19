@@ -24,7 +24,7 @@ import {
 import { categoryOf } from '../lib/categories'
 import { formatMoney } from '../lib/currency'
 import { todayISO } from '../lib/format'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
 import type { AppState, Expense } from '../types'
 
 type Props = {
@@ -291,7 +291,7 @@ export default function AssistantView({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <h1>AI assistant</h1>
         <p className="page-sub">

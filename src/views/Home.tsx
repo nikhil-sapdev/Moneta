@@ -5,7 +5,7 @@ import type { Rates } from '../lib/rates'
 import RecurringView from './RecurringView'
 import MonthPicker from '../components/MonthPicker'
 import { baseOf, convertMinor, formatMoney, type Priced } from '../lib/currency'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
 import {
   addMonths,
   countLabel,
@@ -163,7 +163,7 @@ export default function Home({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <div className="month-nav">
           <button

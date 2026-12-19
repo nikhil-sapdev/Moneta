@@ -17,7 +17,7 @@ import {
   type AccountType,
   type Transfer,
 } from '../types'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
 import TransferSheet from './TransferSheet'
 
 const MAX_ACCOUNT_NAME = 40
@@ -204,7 +204,7 @@ export default function Accounts({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <h1>Accounts</h1>
         <p className="page-sub">

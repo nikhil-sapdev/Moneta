@@ -9,10 +9,9 @@ import {
   toInputAmount,
 } from '../lib/currency'
 import { countLabel } from '../lib/format'
-import { checkForUpdates } from '../lib/updates'
 import { exportState, normalizeState } from '../lib/storage'
 import type { CloudSync } from '../lib/useCloudSync'
-import { APP_VERSION } from '../lib/version'
+import VersionBadge from '../components/VersionBadge'
 import {
   BUCKETS,
   type AppState,
@@ -70,7 +69,6 @@ export default function SettingsView({
   onThemeChange,
 }: Props) {
   const currency = state.defaultCurrency
-  const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [budget, setBudget] = useState(
     toInputAmount(state.monthlyBudgetPaise, currency),
   )
@@ -330,7 +328,7 @@ export default function SettingsView({
       <header className="topbar">
         <div className="brand-row">
           <p className="eyebrow">Moneta</p>
-          <span className="app-version">v{APP_VERSION}</span>
+          <VersionBadge />
         </div>
         <h1>Settings</h1>
         <p className="page-sub">
@@ -790,36 +788,6 @@ export default function SettingsView({
         </div>
       </section>
         </>
-      )}
-
-      {!normalizedSearch && (
-        <section className="card">
-          <div className="row">
-            <div>
-              <p className="row-title">Check for updates</p>
-              <p className="row-sub">You are on v{APP_VERSION}.</p>
-            </div>
-            <button
-              type="button"
-              className="btn"
-              disabled={checkingUpdate}
-              onClick={async () => {
-                setCheckingUpdate(true)
-                const result = await checkForUpdates()
-                setCheckingUpdate(false)
-                onNotify(
-                  result === 'updating'
-                    ? 'Update found, installing…'
-                    : result === 'current'
-                      ? 'You have the latest version'
-                      : 'Could not check for updates',
-                )
-              }}
-            >
-              {checkingUpdate ? 'Checking…' : 'Check'}
-            </button>
-          </div>
-        </section>
       )}
 
       {!normalizedSearch && <p className="footnote">
